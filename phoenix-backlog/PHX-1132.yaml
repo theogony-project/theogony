@@ -73,8 +73,10 @@ resolution: >
   passages; HotpotQA +2.9, +3.7 and +2.3, with five passages (57.4%) still
   ahead of every Constellation arm. By the consequences above nothing changes
   in the documents that quote the fall: (1) is met on both corpora and (3) is
-  undecided on both, so neither branch applies. The PHX-1132 arms cost about
-  1.7 USD (0.41 of the 2Wiki sitting by prompt share, 1.25 on HotpotQA). The
+  undecided on both, so neither branch applies. The `_prior` arms' share of
+  the 2Wiki sitting (about 0.41 USD by prompt text) and the whole HotpotQA run
+  (1.25) come to about 1.7 USD; counting all seven arms the ticket names on
+  2Wiki by the same share, about 2.1, over the 2 USD the acceptance allowed. The
   harness's material prompt is unchanged; whether it changes is not decided
   here.
 relates_to:

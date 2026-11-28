@@ -37,7 +37,8 @@
 > then 25 / 24 and 19 / 15, where it holds 16 / 7 and 19 / 5 — met, undecided,
 > undecided, for both arms — and over all 1,000 questions +2.9, +3.7 and +2.3;
 > five passages with the permission (57.4%) stay ahead of every Constellation
-> arm. *Limits.* One sitting per corpus, one model; eight of PHX-1132's twelve
+> arm. *Limits.* One sitting per corpus for PHX-1132 (PHX-1131 on 2Wiki only),
+> one model; eight of PHX-1132's twelve
 > cells stay undecided under its fifty-pair rule, and the four that are met
 > rest on 9 to 27 discordant pairs. *Decision.* PHX-1131 closes with all three
 > expectations contradicted, and the README's figure changes as the ticket said
@@ -68,8 +69,10 @@ there the 811 bridge questions: run file
 `data/run_reports/qa_constellation/hotpotqa_1000_phx1132.json`, 7,000 answers,
 all from deepseek-chat (served by deepseek-flash), 1.25 USD. PHX-1132's three
 `_prior` arms took about 0.41 USD of the 2Wiki sitting by their share of its
-prompt text; with the HotpotQA run about 1.7 USD, under the 2 USD the ticket
-allowed.
+prompt text; with the whole HotpotQA run, about 1.7 USD, under the 2 USD the
+ticket allowed. Counted the HotpotQA way — all seven arms the ticket names,
+four of them shared with PHX-1131 on 2Wiki — the 2Wiki share is about
+0.83 USD and the total about 2.1, over it.
 **Code:** the sitting ran at `2fdedb3`; the arms already measured build the
 same system and user prompts byte for byte as on `main` (checked by a
 reviewing agent on 144 prompts of the test mesh, and pinned in
@@ -243,10 +246,12 @@ permission or without, lead every Constellation arm. The arms PHX-1128's
 sitting also answered come back within 1.2 points: closed_book 34.2 (34.3),
 passages 55.1 (53.9), constellation_typed 44.0 (43.9). Over all 1,000 the gain
 lies mostly where the material misses (27 / 6, 26 / 1 and 24 / 1); where it
-holds the answer it is 19 / 11, 21 / 9 and, for five passages, 28 / 28. The
-reading offered for 2Wiki's passages above — that an ONLY prompt also
-withholds what the material and the prior know together — does not come back
-here.
+holds the answer it is 19 / 11, 21 / 9 (p = 0.043) and, for five passages,
+28 / 28. The reading offered for 2Wiki's passages above — that an ONLY prompt
+also withholds what the material and the prior know together — does not come
+back for passages here; the one clear cell where the material holds the
+answer is the sources arm's (21 / 9 over all 1,000, 19 / 5 on the bridge
+questions), where on 2Wiki it was five passages'.
 
 ## What this changes
 
