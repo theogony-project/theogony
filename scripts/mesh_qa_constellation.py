@@ -21,6 +21,17 @@ PHX-1114):
                              of its seed-touching entities (passage_k of them)
     constellation_sources_yn both
 
+Two questions about those, measured as arms beside them (PHX-1131, PHX-1132):
+
+    passages_yn / passages_long / passages_long_yn
+                             the passages arm with the yes/no sentence the sources
+                             arm had, and with as many passages as make it read
+                             as much text (--long-passage-k; --sizes-only finds it)
+    *_prior                  passages, the typed Constellation or the sources arm
+                             with the yes/no sentence, prompted to answer from the
+                             model's own knowledge where the material does not hold
+                             the answer
+
 `constellation` against `vector_only` is the graph's own contribution; against
 `passages` it is whether the substrate's rendering competes with plain RAG at
 all. The founding corpus could not ask either question (PHX-1098: prior 86%).
@@ -56,17 +67,22 @@ from theogony.mesh.eval.qa_mesh import (
     ALL_ARMS,
     BY_TYPE_TABLES,
     DEFAULT_PASSAGE_K,
-    EXTRA_ARMS,
     QA_ARMS,
     QA_PAIRS,
+    SourceIndex,
     answer_kind,
     answer_qa_set,
+    base_arm,
+    build_qa_jobs,
     by_type_lines,
     by_type_report,
+    matched_passage_k,
     pair_by_type_lines,
     paired_by_kind,
     paired_qa,
     paragraph_of,
+    passage_length_curve,
+    prompt_sizes,
     summarise_by_kind,
     unit_rows,
 )
@@ -86,6 +102,84 @@ def _mean_em(rows: list[Any], arm: str) -> float:
     return sum(mine) / len(mine) if mine else float("nan")
 
 
+def _sizes_only(
+    args: argparse.Namespace,
+    runtime: MeshRuntime,
+    embed: Any,
+    questions: list[Any],
+    passages: list[Any],
+    passage_vectors: np.ndarray | None,
+    arms: tuple[str, ...],
+) -> None:
+    """The prompts of a run, built and measured, and no call made: what each
+    arm reads, how often its material holds the answer, and the passage budget
+    whose prompts read as much as the sources arm's (PHX-1131)."""
+    runtime.rebuild_csr()
+    retrieve_kwargs = {"k_seeds": args.seeds} if args.seeds is not None else {}
+    source_index = (
+        SourceIndex.from_runtime(runtime)
+        if any(base_arm(a) == "constellation_sources" for a in arms)
+        else None
+    )
+    t = time.perf_counter()
+    jobs = build_qa_jobs(
+        runtime,
+        embed,
+        questions,
+        passages,
+        passage_vectors,
+        arms=arms,
+        top_k=args.top_k,
+        passage_k=args.passage_k,
+        long_passage_k=args.long_passage_k,
+        source_index=source_index,
+        **retrieve_kwargs,
+    )
+    sizes = prompt_sizes(jobs)
+    print(f"{len(jobs)} prompts built in {time.perf_counter() - t:.0f} s, none sent")
+    print(f"\n{'arm':32s} {'mean chars':>11s} {'median':>8s} {'max':>7s} {'gold in ctx':>12s}")
+    for arm in arms:
+        row = sizes[arm]
+        print(
+            f"{arm:32s} {row['mean_chars']:11.0f} {row['median_chars']:8.0f} "
+            f"{row['max_chars']:7.0f} {row['gold_in_context']:12.1%}"
+        )
+    report: dict[str, Any] = {
+        "mesh": str(args.root),
+        "dataset": args.dataset,
+        "questions": len(questions),
+        "seed": args.seed,
+        "top_k": args.top_k,
+        "passage_k": args.passage_k,
+        "long_passage_k": args.long_passage_k,
+        "arms": sizes,
+    }
+    target_arm = next((a for a in arms if base_arm(a) == "constellation_sources"), None)
+    if passage_vectors is not None and target_arm is not None:
+        curve = passage_length_curve(
+            passage_vectors,
+            [embed(q.question) for q in questions],
+            questions,
+            passages,
+            max_k=args.curve_max_k,
+        )
+        target = sizes[target_arm]["mean_chars"]
+        k = matched_passage_k(curve, target)
+        print(f"\npassages by budget k (mean chars, gold in ctx); {target_arm} reads {target:.0f}")
+        for row in curve:
+            mark = "  <- matched" if int(row["k"]) == k else ""
+            print(
+                f"  k={int(row['k']):3d} {row['mean_chars']:8.0f} "
+                f"{row['gold_in_context']:7.1%}{mark}"
+            )
+        report["passage_curve"] = curve
+        report["matched"] = {"arm": target_arm, "mean_chars": target, "long_passage_k": k}
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(f"written: {args.out}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path, required=True)
@@ -99,6 +193,21 @@ def main() -> None:
     ap.add_argument("--arms", default=",".join(QA_ARMS), help=f"any of {','.join(ALL_ARMS)}")
     ap.add_argument("--top-k", type=int, default=DEFAULT_TOP_K, help="entities for the mesh arms")
     ap.add_argument("--passage-k", type=int, default=DEFAULT_PASSAGE_K)
+    ap.add_argument(
+        "--long-passage-k",
+        type=int,
+        default=None,
+        help="passages for the passages_long arms (PHX-1131)",
+    )
+    ap.add_argument(
+        "--sizes-only",
+        action="store_true",
+        help="no model: count each arm's prompt length and answer ceiling, and the passage "
+        "budget that reads as much as the sources arm (PHX-1131)",
+    )
+    ap.add_argument(
+        "--curve-max-k", type=int, default=40, help="passage budgets --sizes-only tries"
+    )
     ap.add_argument("--seeds", type=int, default=None, help="k_seeds for the constellation arm")
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument(
@@ -121,7 +230,9 @@ def main() -> None:
     embedder = BGESmallEnEmbedder()
 
     vectors_path = args.passage_vectors or (args.root / "passage_vectors.npy")
-    if "passages" in arms:
+    # The passages arms read them, and --sizes-only measures a passage budget
+    # against the sources arm.
+    if any(base_arm(a) in ("passages", "passages_long") for a in arms) or args.sizes_only:
         if vectors_path.exists():
             passage_vectors = np.load(vectors_path)
         else:
@@ -145,6 +256,10 @@ def main() -> None:
     def embed(text: str) -> list[float]:
         return cache[text]
 
+    if args.sizes_only:
+        _sizes_only(args, runtime, embed, questions, data.passages, passage_vectors, arms)
+        return
+
     # A measurement answers with the model it names or not at all: the project's
     # default fallback (another provider when the primary call fails) once
     # answered about half of four runs with claude-sonnet-4-6 while their
@@ -156,7 +271,8 @@ def main() -> None:
     print(
         f"model={settings.llm.provider}/{settings.llm.model_id or '<default>'} mesh={args.root} "
         f"ticks={runtime.tick_count()} questions={len(questions)} arms={','.join(arms)} "
-        f"top_k={args.top_k} passage_k={args.passage_k} k_seeds={k_seeds} "
+        f"top_k={args.top_k} passage_k={args.passage_k} "
+        f"long_passage_k={args.long_passage_k} k_seeds={k_seeds} "
         f"-> {len(questions) * len(arms)} calls"
     )
     t = time.perf_counter()
@@ -174,6 +290,7 @@ def main() -> None:
             arms=arms,
             top_k=args.top_k,
             passage_k=args.passage_k,
+            long_passage_k=args.long_passage_k,
             concurrency=args.concurrency,
             **retrieve_kwargs,
         ),
@@ -236,7 +353,7 @@ def main() -> None:
             )
             # The repairs' finish lines are read by kind (PHX-1113: the yes/no
             # questions and what the variant costs on the rest).
-            if arm in EXTRA_ARMS:
+            if arm not in QA_ARMS:
                 by_kind_pairs = paired_by_kind(results, arm=arm, baseline=base)
                 paired_by_kind_tables[f"{arm}_vs_{base}"] = by_kind_pairs
                 for kind, pk in by_kind_pairs.items():
@@ -271,6 +388,7 @@ def main() -> None:
                     "questions": len(questions),
                     "top_k": args.top_k,
                     "passage_k": args.passage_k,
+                    "long_passage_k": args.long_passage_k,
                     "k_seeds": k_seeds,
                     "seed": args.seed,
                     # who actually answered, per model (PHX-1123)

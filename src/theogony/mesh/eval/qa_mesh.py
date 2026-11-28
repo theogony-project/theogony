@@ -75,7 +75,16 @@ QA_ARMS = ("closed_book", "passages", "vector_only", "constellation", "constella
 # source paragraphs of the seed-touching entities laid beside the typed
 # Constellation. `_yn` suffixes the prompt variant onto an arm.
 EXTRA_ARMS = ("constellation_typed_yn", "constellation_sources", "constellation_sources_yn")
-ALL_ARMS = QA_ARMS + EXTRA_ARMS
+# The passages arm on the sources arms' terms (PHX-1131): the yes/no sentence it
+# was not given, and a passage budget that reads as much text as the sources arm
+# does (`passages_long`, `long_passage_k` passages).
+FAIRNESS_ARMS = ("passages_yn", "passages_long", "passages_long_yn")
+# A prompt that lets the model answer from its own knowledge where the material
+# does not hold the answer (PHX-1132): where the Constellation's material missed
+# the answer it scored below the model with no material at all, 4 / 18 on 2Wiki
+# and 18 / 42 on HotpotQA. `_prior` suffixes the variant onto an arm, after `_yn`.
+PRIOR_ARMS = ("passages_prior", "constellation_typed_prior", "constellation_sources_yn_prior")
+ALL_ARMS = QA_ARMS + EXTRA_ARMS + FAIRNESS_ARMS + PRIOR_ARMS
 DEFAULT_PASSAGE_K = 5
 # The comparisons a run is read by, (arm, baseline): what the edges add, what
 # the rendering is worth against plain retrieval and against the prior, and the
@@ -98,6 +107,19 @@ QA_PAIRS: tuple[tuple[str, str], ...] = (
     ("constellation_sources_yn", "constellation_typed"),
     ("constellation_sources_yn", "constellation_sources"),
     ("constellation_sources_yn", "passages"),
+    # PHX-1131
+    ("passages_yn", "passages"),
+    ("passages_long", "passages"),
+    ("constellation_sources_yn", "passages_yn"),
+    ("constellation_sources", "passages_long"),
+    ("constellation_sources_yn", "passages_long_yn"),
+    # PHX-1132
+    ("passages_prior", "passages"),
+    ("constellation_typed_prior", "constellation_typed"),
+    ("constellation_sources_yn_prior", "constellation_sources_yn"),
+    ("constellation_sources_yn", "closed_book"),
+    ("constellation_typed_prior", "closed_book"),
+    ("constellation_sources_yn_prior", "closed_book"),
 )
 
 # ---------------------------------------------------------------------------
@@ -205,7 +227,29 @@ _YES_NO = (
     "If the question is a yes/no question — it begins with Are, Is, Do, Does, Did, "
     "Was, Were or Has — answer yes or no."
 )
-_SYSTEM_MATERIAL_YN = f"{_SYSTEM_MATERIAL} {_YES_NO}"
+# PHX-1132: "ONLY the material" holds the model to the material where the
+# material is silent, and there the Constellation scored below the prior. The
+# variant drops "ONLY" and says what to do then; the rest of the prompt is the
+# same.
+_SYSTEM_MATERIAL_PRIOR = (
+    "Answer the question using the material given; where the material does not hold "
+    f"the answer, answer from your own knowledge. {_ASK}"
+)
+
+
+def system_prompt(arm: str) -> str:
+    """The system prompt of an arm: closed book, or the material prompt with the
+    `_yn` sentence (PHX-1113) and the `_prior` permission (PHX-1132) as named."""
+    stem = arm.removesuffix("_prior")
+    if stem == "closed_book":
+        return _SYSTEM_CLOSED
+    material = _SYSTEM_MATERIAL_PRIOR if arm.endswith("_prior") else _SYSTEM_MATERIAL
+    return f"{material} {_YES_NO}" if stem.endswith("_yn") else material
+
+
+def base_arm(arm: str) -> str:
+    """The arm with its prompt variants taken off: what material it reads."""
+    return arm.removesuffix("_prior").removesuffix("_yn")
 
 
 def unit_rows(vectors: np.ndarray) -> np.ndarray:
@@ -389,6 +433,7 @@ def build_qa_jobs(
     arms: Sequence[str] = QA_ARMS,
     top_k: int = DEFAULT_TOP_K,
     passage_k: int = DEFAULT_PASSAGE_K,
+    long_passage_k: int | None = None,
     source_index: SourceIndex | None = None,
     **retrieve_kwargs: Any,
 ) -> list[QAJob]:
@@ -400,11 +445,16 @@ def build_qa_jobs(
     retrieval problem (PHX-1089).
 
     An arm ending in ``_yn`` is its base arm with the yes/no sentence appended
-    to the system prompt and nothing else changed (PHX-1113).
+    to the system prompt and nothing else changed (PHX-1113); one ending in
+    ``_prior`` lets the model answer from its own knowledge where the material
+    is silent (PHX-1132). ``passages_long`` reads ``long_passage_k`` passages
+    (PHX-1131).
     """
     unknown = [a for a in arms if a not in ALL_ARMS]
     if unknown:
         raise ValueError(f"unknown arm(s) {unknown!r}; choose from {ALL_ARMS}")
+    if long_passage_k is None and any(base_arm(a) == "passages_long" for a in arms):
+        raise ValueError("the passages_long arms need long_passage_k")
     if any(a.startswith("constellation_sources") for a in arms):
         if source_index is None:
             raise ValueError("the sources arms need a SourceIndex (SourceIndex.from_runtime)")
@@ -433,17 +483,18 @@ def build_qa_jobs(
 
         for arm in arms:
             attached: int | None = None
-            yes_no = arm.endswith("_yn")
-            base = arm.removesuffix("_yn")
+            base = base_arm(arm)
+            system = system_prompt(arm)
             if base == "closed_book":
                 context = ""
-                system, prompt = _SYSTEM_CLOSED, f"Question: {q.question}"
+                prompt = f"Question: {q.question}"
             else:
-                if base == "passages":
+                if base in ("passages", "passages_long"):
                     if passage_vectors is None:
                         raise ValueError("the passages arm needs passage vectors")
-                    hits = nearest_passages(passage_vectors, vector, passage_k)
-                    context = build_context(list(passages), hits, top_k=passage_k)
+                    k = passage_k if base == "passages" else int(long_passage_k or 0)
+                    hits = nearest_passages(passage_vectors, vector, k)
+                    context = build_context(list(passages), hits, top_k=k)
                 elif base == "vector_only":
                     context = _vector_context(runtime, vector, top_k)
                 elif base in ("constellation", "constellation_typed"):
@@ -461,7 +512,6 @@ def build_qa_jobs(
                     )
                 else:  # pragma: no cover - ALL_ARMS is checked above
                     raise ValueError(f"unknown arm {arm!r}")
-                system = _SYSTEM_MATERIAL_YN if yes_no else _SYSTEM_MATERIAL
                 prompt = f"Material:\n{context}\n\nQuestion: {q.question}"
             jobs.append(
                 QAJob(
@@ -481,6 +531,74 @@ def build_qa_jobs(
                 )
             )
     return jobs
+
+
+def prompt_sizes(jobs: Sequence[QAJob]) -> dict[str, dict[str, float]]:
+    """Per arm, how much each prompt reads and how often its material holds the
+    answer — counted before a run is paid for (PHX-1128's lesson, PHX-1131).
+
+    Characters of the user prompt (material and question); the system prompt is
+    a constant per arm and left out.
+    """
+    by_arm: dict[str, list[QAJob]] = {}
+    for job in jobs:
+        by_arm.setdefault(job.result.arm, []).append(job)
+    out: dict[str, dict[str, float]] = {}
+    for arm, mine in by_arm.items():
+        chars = [len(j.prompt) for j in mine]
+        row = {
+            "questions": float(len(mine)),
+            "mean_chars": float(np.mean(chars)),
+            "median_chars": float(np.median(chars)),
+            "max_chars": float(max(chars)),
+            "gold_in_context": float(np.mean([j.result.gold_in_context for j in mine])),
+        }
+        attached = [
+            j.result.attached_passages for j in mine if j.result.attached_passages is not None
+        ]
+        if attached:
+            row["mean_attached_passages"] = float(np.mean(attached))
+        out[arm] = row
+    return out
+
+
+def passage_length_curve(
+    passage_vectors: np.ndarray,
+    query_vectors: Sequence[Sequence[float]],
+    questions: Sequence[QAQuestion],
+    passages: Sequence[QAPassage],
+    *,
+    max_k: int,
+) -> list[dict[str, float]]:
+    """For k = 1..max_k: the mean characters of a top-k passages prompt over the
+    questions, and how often it holds the answer — what a passage budget must be
+    to read as much as another arm does (PHX-1131)."""
+    tops = [nearest_passages(passage_vectors, v, max_k) for v in query_vectors]
+    curve: list[dict[str, float]] = []
+    for k in range(1, max_k + 1):
+        chars: list[int] = []
+        found: list[bool] = []
+        for q, hits in zip(questions, tops, strict=True):
+            context = build_context(list(passages), hits[:k], top_k=k)
+            chars.append(len(f"Material:\n{context}\n\nQuestion: {q.question}"))
+            found.append(bool(context) and _contains_any(context, q.acceptable))
+        curve.append(
+            {
+                "k": float(k),
+                "mean_chars": float(np.mean(chars)),
+                "gold_in_context": float(np.mean(found)),
+            }
+        )
+    return curve
+
+
+def matched_passage_k(curve: Sequence[Mapping[str, float]], target_mean_chars: float) -> int:
+    """The smallest k whose prompts read on average at least ``target_mean_chars``;
+    the largest k of the curve when none does."""
+    for row in curve:
+        if row["mean_chars"] >= target_mean_chars:
+            return int(row["k"])
+    return int(curve[-1]["k"])
 
 
 async def _ask(
@@ -513,6 +631,7 @@ async def answer_qa_set(
     arms: Sequence[str] = QA_ARMS,
     top_k: int = DEFAULT_TOP_K,
     passage_k: int = DEFAULT_PASSAGE_K,
+    long_passage_k: int | None = None,
     concurrency: int = 8,
     max_output_tokens: int = 48,
     source_index: SourceIndex | None = None,
@@ -535,6 +654,7 @@ async def answer_qa_set(
         arms=arms,
         top_k=top_k,
         passage_k=passage_k,
+        long_passage_k=long_passage_k,
         source_index=source_index,
         **retrieve_kwargs,
     )
@@ -923,6 +1043,8 @@ __all__ = [
     "BY_TYPE_TABLES",
     "DEFAULT_PASSAGE_K",
     "EXTRA_ARMS",
+    "FAIRNESS_ARMS",
+    "PRIOR_ARMS",
     "QA_ARMS",
     "QA_PAIRS",
     "QAJob",
@@ -931,11 +1053,13 @@ __all__ = [
     "ReplayReadingProvider",
     "answer_kind",
     "answer_qa_set",
+    "base_arm",
     "build_qa_jobs",
     "by_type_lines",
     "by_type_report",
     "ingest_cached_readings",
     "load_readings",
+    "matched_passage_k",
     "nearest_passages",
     "pair_by_type_lines",
     "paired_by_found",
@@ -943,6 +1067,8 @@ __all__ = [
     "paired_by_type",
     "paired_qa",
     "paragraph_of",
+    "passage_length_curve",
+    "prompt_sizes",
     "reading_key",
     "readings_by_paragraph",
     "results_from_run",
@@ -951,5 +1077,6 @@ __all__ = [
     "sources_text",
     "summarise_by_kind",
     "summarise_by_type",
+    "system_prompt",
     "unit_rows",
 ]
