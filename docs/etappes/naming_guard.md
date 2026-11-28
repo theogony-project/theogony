@@ -21,35 +21,42 @@
 > *Result.* Of all 43,118 links, 6,450 (15.0%) sit on an existing node of
 > another name under v2 and 351 (0.8%) under names. Of 400 random links under
 > names, 2 do, both right; in v2's sample 60 did, 51 of them wrong to the same
-> judge. Of the 2,000 sampled moves, 1,607 left a wrong node for the right one
-> and 9 went the other way (per label 1,340 against 8). The cost is
+> judge. Of the 2,000 sampled moves, 1,519 left a wrong node for the right one
+> and 9 went the other way where two judges agree (κ = 0.94; per label 1,264
+> against 8). The cost is
 > fragmentation, and smaller than the gross count: of the 327 moves right on
 > both sides, 280 leave the node v2 had in place beside a new one of the
 > mention's name — about 875 of the 6,249 (796 to 953 at 95%) — and within a
 > name 10 of the 351 do. Entity nodes grew by 14% (28,432 → 32,436), many of the
-> new ones corrections: 1,127 of the 1,607 better moves minted their own node.
+> new ones corrections: 1,127 of the 1,607 moves Claude judged better minted
+> their own node.
 > Questions whose gold answer stands on two or more nodes went from 10 to 30;
 > 6 of the 20 added are one entity on two nodes, 14 are homonyms or senses now
 > kept apart (*Oxford* the city and the university). A link onto a node that
-> bears the name is wrong about as often as before (8 of 102; v2 7 of 79),
-> nearly always a homonym, and a node of one name minted for another entity
+> bears the name is wrong about as often as before (6 of 98 where both judges
+> agree; v2 6 of 77), nearly always a homonym, and a node of one name minted for another entity
 > still draws mentions — Australia's national cricket team six of the
 > country's in the sample. On the Hesiod demo, where many names are epithets,
 > the two judges agree on 28 moves better, none worse, 15 fragmented
-> (κ = 0.78). *Limits.* On 2Wiki one judge so far, Claude Opus 5.5 —
-> deepseek-chat waits on its balance — and no answers yet; a sample; one
-> reading model; a name written another way fragments unless the reader tied
+> (κ = 0.78). In one answer sitting against v2, the typed Constellation goes
+> from 47.1% to 51.7% under names (90 / 44, p = 9 × 10⁻⁵) and to 51.5% under
+> names_entities (85 / 41); with the yes/no sentence in the prompt the gain is
+> 1.4 points and cannot be told from chance (72 / 58), and on the sources arm
+> with the sentence 2.1 (69 / 48, p = 0.06). *Limits.* A sample; one answer
+> sitting; one reading model; a name written another way fragments unless the reader tied
 > the two from both sides (*Louis XV of France* beside *Louis XV*); homonyms
 > pass; paragraph-concept placements are counted, not judged. *Decision.* The
 > default stays v2. The guard is a switch of the linker and the reader
 > (`naming_guard`), exposed on the benchmark's ingest script
-> (`--naming-guard`); whether it replaces v2 waits on the answer sitting and on
-> human review, since it changes the linker's identity rule (PHX-1051).
+> (`--naming-guard`); whether it replaces v2 is for human review, since it
+> changes the linker's identity rule (PHX-1051): it meets the ticket's two
+> criteria on wrong placements, not the one on fragmentation, and its answers
+> gain where the prompt lacks the yes/no sentence and are level where it has
+> it.
 
-**Status:** 2026-11-10. Identity measured: on the demo with two judges, on the
-2Wiki mesh with one. The second judge and the answer sitting wait on the
-DeepSeek balance, which ran out under PHX-1121's sitting (PHX-1123). PHX-1122
-stays in progress.
+**Status:** 2026-11-10, identity measured with one judge on 2Wiki;
+2026-11-28, the second judge and the answer sitting. PHX-1122 done; the
+default is for human review.
 **Instrument:** `scripts/mesh_qa_mesh_ingest.py --naming-guard names` and
 `--naming-guard names_entities` built `data/mesh-2wiki-names` and
 `data/mesh-2wiki-names-entities`; v2 is PHX-1118's `data/mesh-2wiki-off`.
@@ -304,7 +311,7 @@ v2 node, Claude calls 3 wrong, deepseek-chat 8, both 3; one of the 400, *film*
 at paragraph 5700, did leave a paragraph-concept node, and Claude judged it
 unclear.
 
-**What got better.** 1,127 of the 1,607 now sit on a node they minted
+**What got better** (Claude's verdicts). 1,127 of the 1,607 now sit on a node they minted
 themselves, where v2 had put them on another entity's; of the rest, 476 linked
 onto a node of their name and 4 onto one the reader tied to them from both
 sides (*United States* onto *USA*). Among the most frequent in the sample:
@@ -398,13 +405,46 @@ paragraph. Where a paragraph concept lands is not judged here.
 
 ## What was measured — the answers
 
-Not yet. The answer sitting — the arms of `scripts/mesh_qa_constellation.py`
-on v2, names and names_entities, deepseek-chat, 1,000 questions, one sitting,
-paired with PHX-1121's builds — waits on the DeepSeek balance that stopped
-PHX-1121's sitting. It is the measurement that weighs about 5,000 corrected
-placements against about 875 mentions on a second node of their entity, the
-homonym losses within a name, and the paragraph-concept layer that
-`names_entities` keeps apart.
+One sitting on 2026-11-28, shared with PHX-1121's four builds
+([`accrual_guards.md`](accrual_guards.md)): PHX-1118's five arms on v2 (PHX-1118's
+`data/mesh-2wiki-off`), names and names_entities, 1,000 questions, from a
+snapshot of `main` at `ddee0d3` (the read path is this branch's; the guard acts
+only when a mesh is written), deepseek-chat named (served by deepseek-flash),
+no fallback; 5,000 answers per build, none failed, about 1.0 USD per build.
+Run files `data/run_reports/qa_constellation/2wiki_1000_guards_{off,names,names-entities}.json`.
+
+| exact match (ceiling) | v2 | names | names_entities |
+|---|---:|---:|---:|
+| passages | 45.3 (55.4) | 45.5 (55.4) | 44.7 (55.4) |
+| constellation_typed | 47.1 (61.0) | **51.7** (61.5) | 51.5 (61.2) |
+| constellation_typed_yn | 50.7 (61.0) | 52.1 (61.5) | 52.0 (61.2) |
+| constellation_sources | 52.5 (68.0) | 52.3 (67.4) | 52.3 (67.7) |
+| constellation_sources_yn | 53.2 (68.0) | 55.3 (67.4) | 54.6 (67.7) |
+
+| better / worse against v2 (p) | names | names_entities |
+|---|---|---|
+| constellation_typed | **90 / 44 (9 × 10⁻⁵)** | 85 / 41 (1 × 10⁻⁴) |
+| constellation_typed_yn | 72 / 58 (0.25) | 65 / 52 (0.27) |
+| constellation_sources | 60 / 62 (0.93) | 54 / 64 (0.41) |
+| constellation_sources_yn | 69 / 48 (0.064) | 59 / 45 (0.20) |
+| passages (the same prompts in every build) | 31 / 29 (0.90) | 18 / 24 (0.44) |
+
+The two guards are not told apart by their answers (names against
+names_entities 35 / 33 on the typed Constellation): the paragraph-concept
+layer, which only names changes, shows in none of the arms. The gain on the
+typed Constellation is on entity answers (48.3% → 53.0%, 70 / 31), and its
+ceiling barely moves (71.7% → 72.0% there): of the questions it gains, 41 had
+the gold in both builds' material and 20 only in the guard's, of those it
+loses 15 and 13. Most of the gain is read rather than found. The same arm with the yes/no sentence was already at 51.0%
+on entity answers under v2, and the guard adds little to it (52.3%, 57 / 46):
+in this sitting the sentence and the guard repair much the same answers, and
+how they overlap is not shown. On the sources arm with the sentence the guard
+gains on yes/no questions (64.5% → 73.6%, 13 / 3) and not on entity answers
+(49 / 41).
+
+The answers do not weigh the corrections against the fragmentation one by
+one; they say that in this sitting the guard's net effect on retrieval is not
+negative on any arm, and positive on one.
 
 ## Against the acceptance
 
@@ -419,7 +459,10 @@ homonym losses within a name, and the paragraph-concept layer that
   about 875 moves by name and 10 of the 351 within a name put a mention of an
   entity on a second node, and four gold answers now stand on two nodes of one
   entity. Entity nodes grow by 14%, most of it corrections.
-- *The answer arms against an unchanged baseline.* Outstanding.
+- *The answer arms against an unchanged baseline.* Measured, one sitting:
+  the typed Constellation gains 4.6 points under names (90 / 44,
+  p = 9 × 10⁻⁵); with the yes/no sentence 1.4 (72 / 58, p = 0.25); no arm
+  loses.
 
 ## What this does not show
 
@@ -430,8 +473,9 @@ homonym losses within a name, and the paragraph-concept layer that
   the margins given. The base rates are 400 links each, drawn on different
   builds from different frames. Whether a move leaves a second node is read
   from the nodes' names, which stand for the nodes only approximately.
-- **No answers.** Whether the corrected placements gain more than the
-  fragmentation costs is the answer sitting's question.
+- **One answer sitting**, in which identical prompts change their score on
+  about 5% of the questions; whether the gain survives the yes/no sentence is
+  not shown.
 - **Paragraph concepts are counted, not judged.** That 99 careers and
   filmographies on one node are wrong is a reading of the table, not a verdict.
 - **Names written another way.** A variant the reader did not tie from both
