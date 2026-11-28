@@ -453,8 +453,10 @@ def build_qa_jobs(
     unknown = [a for a in arms if a not in ALL_ARMS]
     if unknown:
         raise ValueError(f"unknown arm(s) {unknown!r}; choose from {ALL_ARMS}")
-    if long_passage_k is None and any(base_arm(a) == "passages_long" for a in arms):
-        raise ValueError("the passages_long arms need long_passage_k")
+    if any(base_arm(a) == "passages_long" for a in arms) and (
+        long_passage_k is None or long_passage_k < 1
+    ):
+        raise ValueError(f"the passages_long arms need long_passage_k >= 1, not {long_passage_k}")
     if any(a.startswith("constellation_sources") for a in arms):
         if source_index is None:
             raise ValueError("the sources arms need a SourceIndex (SourceIndex.from_runtime)")
@@ -492,7 +494,9 @@ def build_qa_jobs(
                 if base in ("passages", "passages_long"):
                     if passage_vectors is None:
                         raise ValueError("the passages arm needs passage vectors")
-                    k = passage_k if base == "passages" else int(long_passage_k or 0)
+                    k = (
+                        passage_k if base == "passages" else int(long_passage_k or 0)
+                    )  # checked above
                     hits = nearest_passages(passage_vectors, vector, k)
                     context = build_context(list(passages), hits, top_k=k)
                 elif base == "vector_only":
@@ -592,13 +596,14 @@ def passage_length_curve(
     return curve
 
 
-def matched_passage_k(curve: Sequence[Mapping[str, float]], target_mean_chars: float) -> int:
+def matched_passage_k(curve: Sequence[Mapping[str, float]], target_mean_chars: float) -> int | None:
     """The smallest k whose prompts read on average at least ``target_mean_chars``;
-    the largest k of the curve when none does."""
+    None when no k of the curve does, so a budget that reads less is never
+    reported as matched."""
     for row in curve:
         if row["mean_chars"] >= target_mean_chars:
             return int(row["k"])
-    return int(curve[-1]["k"])
+    return None
 
 
 async def _ask(

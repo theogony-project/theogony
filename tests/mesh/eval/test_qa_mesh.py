@@ -330,7 +330,11 @@ def test_the_long_passages_arm_reads_its_own_budget(tmp_path) -> None:
     assert curve[2]["mean_chars"] == pytest.approx(sizes["passages_long"]["mean_chars"])
     assert matched_passage_k(curve, curve[1]["mean_chars"]) == 2, "the smallest budget that reaches"
     assert matched_passage_k(curve, curve[1]["mean_chars"] + 1) == 3
-    assert matched_passage_k(curve, 10**9) == 3, "the largest the curve has, when none reaches"
+    assert matched_passage_k(curve, 10**9) is None, "a budget that reads less is not a match"
+    with pytest.raises(ValueError, match="long_passage_k >= 1"):
+        build_qa_jobs(
+            runtime, _embed, [q], PASSAGES, vectors, arms=("passages_long",), long_passage_k=0
+        )
 
 
 def test_gold_in_context_is_a_token_match_not_a_substring(tmp_path) -> None:

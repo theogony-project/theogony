@@ -172,6 +172,8 @@ def _sizes_only(
                 f"  k={int(row['k']):3d} {row['mean_chars']:8.0f} "
                 f"{row['gold_in_context']:7.1%}{mark}"
             )
+        if k is None:
+            print(f"no budget up to k={args.curve_max_k} reads as much; raise --curve-max-k")
         report["passage_curve"] = curve
         report["matched"] = {"arm": target_arm, "mean_chars": target, "long_passage_k": k}
     if args.out:
@@ -219,6 +221,8 @@ def main() -> None:
     ap.add_argument("--passage-vectors", type=Path, help="default: <root>/passage_vectors.npy")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
+    if args.curve_max_k < 1:
+        ap.error("--curve-max-k must be at least 1")
 
     settings = Settings()
     arms = tuple(a.strip() for a in args.arms.split(",") if a.strip())
