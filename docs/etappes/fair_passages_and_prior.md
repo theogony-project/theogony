@@ -16,8 +16,8 @@
 > against 9,161. *Result.* The old figures come back in the same sitting
 > (+8.0 and +8.5 against five passages without the sentence). The sentence is
 > not neutral for passages: it lifts them 5.2 points, most of it on questions
-> that ask which of two entities, where the plain prompt answered with the
-> director instead of the film. With the sentence on both sides the lead over
+> that ask which of two films or people, where the plain prompt often answered
+> with a director or with the other name. With the sentence on both sides the lead over
 > five passages is 3.3 points (157 / 124, p = 0.056); at equal length and with
 > the sentence on both it is 0.7 (146 / 139, p = 0.72). The lead that remains
 > is the material's: the sources arm holds the answer more often than fifteen
@@ -129,11 +129,13 @@ narrow repair it was on the Constellation (PHX-1113: nothing changed on the 890
 questions that are not yes/no). On five passages it wins 69 / 17 over all
 questions, 50 / 12 of them on entity answers; 35 of the 50 are
 bridge_comparison questions ("Which film has the director who was born first,
-Going All The Way or Married To The Mob?"), where the plain prompt answered
-with the director and the prompt with the sentence with the film. A sentence
-that names the question's form makes the model answer the question's form.
-On the sources arm the same sentence moved nothing (19 / 19 over all
-questions; yes/no 62.7% → 63.6%).
+Going All The Way or Married To The Mob?"): the plain prompt answered with the
+director where the question asked for the film, or with the other of the two
+names, and the prompt with the sentence with the film asked for. Our reading,
+not tested: a sentence that names the question's form makes the model answer
+the question's form.
+On fifteen passages it wins 75 / 25. On the sources arm the same sentence
+moved nothing (42 / 37 over all questions, p = 0.65; yes/no 62.7% → 63.6%).
 
 ### PHX-1132 on 2Wiki: where the material is silent
 
