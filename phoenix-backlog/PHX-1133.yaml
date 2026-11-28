@@ -52,10 +52,11 @@ acceptance: >
 resolution: >
   Done 2026-11-28 (docs/etappes/accrual_hotpotqa.md). The description above
   stands as written; it was committed (43edda6) while the build ran and before
-  any answer. The build: 9,804 readings replayed, the same seven missing as in
-  PHX-1128's, IngestRunReport 01M8HW9QXH4VM6HFVA6D3TN5JY, no model call;
-  6,857 nodes carry accrued text (13,894 revisions), 18,129 accruals declined
-  by the name guard. The sitting: 3,000 answers on the accrual build, 0.80 USD,
+  any answer. The build: 9,804 readings replayed, the same seven empty as in
+  PHX-1128's, IngestRunReport 01M8HW9QXH4VM6HFVA6D3TN5JY (status partial,
+  verdict failed, as PHX-1128's), no language-model call; 6,857 nodes carry
+  accrued text (13,894 revisions), 18,129 re-mentions turned away by the name
+  guard. The sitting: 3,000 answers on the accrual build, 0.80 USD,
   beside PHX-1132's run on data/mesh-hotpotqa of the same evening.
   (1) Met. No moved mention among the 87,431; the identity controls against
   data/mesh-hotpotqa find no mention on another node and no label whose count
@@ -65,7 +66,8 @@ resolution: >
   (3) Met. constellation_typed 48.2% against 44.0%, 68 / 26, p = 2e-5; the
   sources arm with the sentence 50.2% against 46.7% (56 / 21); five passages,
   whose material is the same on both builds, 12 / 17. Dates 27.2% -> 39.2%
-  (19 / 4).
+  (19 / 4). The gain is on the 811 bridge questions (56 / 16); on the 189
+  comparisons 12 / 10.
   By the consequence above, PHX-1119's default stands on two corpora. Not
   measured here: the unguarded accrual on HotpotQA, what the name guard
   withholds, and how much of the gain is longer material.
