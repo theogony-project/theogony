@@ -25,6 +25,11 @@ description: >
   build without accrual, and both guards together move no mention. Before
   the default changes, PHX-1133 measures the pair on HotpotQA, because
   PHX-1128 showed that a reading of 2Wiki need not carry over.
+  2026-11-28, evening: PHX-1133 done -- on HotpotQA both guards together move
+  none of the 87,431 mentions while 6,857 descriptions accrue, and the typed
+  Constellation goes from 44.0% to 48.2% (68 / 26, p = 2e-5)
+  (docs/etappes/accrual_hotpotqa.md). The guarded arm has passed on both
+  corpora; what is left is this ticket's own change.
 acceptance: >
   After PHX-1121 and PHX-1133: if the guarded arm passes on both corpora, MeshParagraphReader, replay_text and
   ingest_cached_readings default to accrue_descriptions=True with that guard; `theogony mesh demo` rebuilt from the bundled

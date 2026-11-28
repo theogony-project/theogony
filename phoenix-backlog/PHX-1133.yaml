@@ -1,7 +1,7 @@
 id: PHX-1133
 category: evaluation
 priority: high
-status: in_progress
+status: done
 generation_target: MESH — Kadmos v2 write path (description accrual on a second corpus)
 title: "Description accrual has been measured on one corpus, the one whose by-type reading did not carry over"
 filed_by: Claude Code (2026-11-28)
@@ -49,10 +49,26 @@ acceptance: >
   an etappe that marks each expectation met or contradicted by its stated
   figure. A null or a contradiction, recorded, closes it. Costs under 1 USD;
   no key for the build.
-remaining: >
-  All of it but the expectations: the replay (running since
-  2026-11-28T14:47Z), the identity checks against data/mesh-hotpotqa, the
-  sitting shared with PHX-1132's HotpotQA run, and the etappe.
+resolution: >
+  Done 2026-11-28 (docs/etappes/accrual_hotpotqa.md). The description above
+  stands as written; it was committed (43edda6) while the build ran and before
+  any answer. The build: 9,804 readings replayed, the same seven missing as in
+  PHX-1128's, IngestRunReport 01M8HW9QXH4VM6HFVA6D3TN5JY, no model call;
+  6,857 nodes carry accrued text (13,894 revisions), 18,129 accruals declined
+  by the name guard. The sitting: 3,000 answers on the accrual build, 0.80 USD,
+  beside PHX-1132's run on data/mesh-hotpotqa of the same evening.
+  (1) Met. No moved mention among the 87,431; the identity controls against
+  data/mesh-hotpotqa find no mention on another node and no label whose count
+  changed.
+  (2) Met. constellation_typed holds the gold on 569 of the 1,000 questions
+  against 500 (72 gained, 3 lost).
+  (3) Met. constellation_typed 48.2% against 44.0%, 68 / 26, p = 2e-5; the
+  sources arm with the sentence 50.2% against 46.7% (56 / 21); five passages,
+  whose material is the same on both builds, 12 / 17. Dates 27.2% -> 39.2%
+  (19 / 4).
+  By the consequence above, PHX-1119's default stands on two corpora. Not
+  measured here: the unguarded accrual on HotpotQA, what the name guard
+  withholds, and how much of the gain is longer material.
 relates_to:
   - PHX-1118   # the accrual, measured on 2Wiki
   - PHX-1121   # the guards the build uses
@@ -60,6 +76,7 @@ relates_to:
   - PHX-1128   # the HotpotQA mesh and the lesson that 2Wiki may not carry over
   - PHX-1132   # the HotpotQA sitting it shares
 linked_docs:
+  - docs/etappes/accrual_hotpotqa.md
   - docs/etappes/description_accrual.md
   - docs/etappes/accrual_guards.md
 linked_scripts:

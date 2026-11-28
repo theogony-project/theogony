@@ -40,7 +40,8 @@
 > to carry over before.
 
 **Status:** 2026-11-08, the identity half measured; 2026-11-28, the answer
-sitting. PHX-1121 done.
+sitting. PHX-1121 done. The same evening PHX-1133 measured the pair on
+HotpotQA ([`accrual_hotpotqa.md`](accrual_hotpotqa.md)).
 **Instrument:** `scripts/mesh_qa_mesh_ingest.py --accrue-descriptions` (guard 1
 is its default; `--keep-identity-vector` adds guard 2; `--accrue-unnamed`
 gives PHX-1118's arm) built `data/mesh-2wiki-named` and
