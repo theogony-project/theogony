@@ -1,0 +1,64 @@
+id: PHX-1133
+category: evaluation
+priority: high
+status: in_progress
+generation_target: MESH — Kadmos v2 write path (description accrual on a second corpus)
+title: "Description accrual has been measured on one corpus, the one whose by-type reading did not carry over"
+filed_by: Claude Code (2026-11-28)
+created_at: 2026-11-28
+description: >
+  PHX-1118 measured description accrual on 2WikiMultihopQA only: the typed
+  Constellation +4.9 exact match (104 / 55, p = 0.0001), its date ceiling
+  14.8% -> 31.5%. PHX-1121 guards it -- accrue only from a mention that names
+  its node, and keep the node's identity vector as created (`named-kept`) --
+  and with both guards every link decision on 2Wiki is the one the build
+  without accrual made, while 4,145 descriptions accrue. PHX-1119 would make
+  accrual the reader's default on that evidence. PHX-1128 has since shown
+  that a reading of 2Wiki can be a property of 2Wiki's construction: the
+  by-type lead did not carry over to HotpotQA. Accrual has not been tried
+  there. Every input is on disk: the 9,811 cached readings PHX-1128's
+  data/mesh-hotpotqa was replayed from (at c190137), and a reader that differs
+  from that one by a comment (ddee0d3).
+  The build: data/mesh-hotpotqa-named-kept, the same readings replayed with
+  --accrue-descriptions --keep-identity-vector from a snapshot of ddee0d3
+  (started 2026-11-28T14:47Z, data/run_reports/phx1133/). The sitting: the
+  sampled 1,000 questions (seed 0), deepseek-chat named, no fallback, behind
+  the spend limit, the arms passages, constellation_typed and
+  constellation_sources_yn on data/mesh-hotpotqa-named-kept, in the same
+  sitting as PHX-1132's HotpotQA run on data/mesh-hotpotqa, which answers the
+  same three arms there.
+  What PHX-1118's account implies for HotpotQA, written before the build
+  finished and before any answer, each with the figure that contradicts it.
+  Tests are the exact two-sided paired sign test on exact match over the
+  1,000 questions, the same arm on the two builds; "holds" is
+  gold_in_context.
+  (1) Identity is left alone. Every mention's link decision on the accrual
+  build is the one data/mesh-hotpotqa made (scripts/mesh_mention_audit.py
+  collect --same-name finds no moved mention). Contradicted by one moved
+  mention.
+  (2) The material holds more. constellation_typed holds the gold on more of
+  the 1,000 questions on the accrual build than without. Contradicted if not.
+  (3) The answer gains. constellation_typed is ahead on the accrual build at
+  p < 0.05. Contradicted if not.
+  If (3) is met, PHX-1119's default stands on two corpora. If (3) is
+  contradicted, the default would rest on 2Wiki alone, and PHX-1119 says so
+  before anything changes; whether to switch then is for human review.
+acceptance: >
+  The build with its IngestRunReport and the identity controls of PHX-1051,
+  the moved-mention count against data/mesh-hotpotqa, the sitting above, and
+  an etappe that marks each expectation met or contradicted by its stated
+  figure. A null or a contradiction, recorded, closes it. Costs under 1 USD;
+  no key for the build.
+relates_to:
+  - PHX-1118   # the accrual, measured on 2Wiki
+  - PHX-1121   # the guards the build uses
+  - PHX-1119   # the default this is evidence for or against
+  - PHX-1128   # the HotpotQA mesh and the lesson that 2Wiki may not carry over
+  - PHX-1132   # the HotpotQA sitting it shares
+linked_docs:
+  - docs/etappes/description_accrual.md
+  - docs/etappes/accrual_guards.md
+linked_scripts:
+  - scripts/mesh_qa_mesh_ingest.py
+  - scripts/mesh_qa_constellation.py
+  - scripts/mesh_mention_audit.py
