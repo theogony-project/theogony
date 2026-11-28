@@ -24,8 +24,8 @@
 > judge. Of the 2,000 sampled moves, 1,519 left a wrong node for the right one
 > and 9 went the other way where two judges agree (κ = 0.94; per label 1,264
 > against 8). The cost is
-> fragmentation, and smaller than the gross count: of the 327 moves right on
-> both sides, 280 leave the node v2 had in place beside a new one of the
+> fragmentation, and smaller than the gross count: of the 327 moves Claude
+> judged right on both sides, 280 leave the node v2 had in place beside a new one of the
 > mention's name — about 875 of the 6,249 (796 to 953 at 95%) — and within a
 > name 10 of the 351 do. Entity nodes grew by 14% (28,432 → 32,436), many of the
 > new ones corrections: 1,127 of the 1,607 moves Claude judged better minted
@@ -41,8 +41,9 @@
 > (κ = 0.78). In one answer sitting against v2, the typed Constellation goes
 > from 47.1% to 51.7% under names (90 / 44, p = 9 × 10⁻⁵) and to 51.5% under
 > names_entities (85 / 41); with the yes/no sentence in the prompt the gain is
-> 1.4 points and cannot be told from chance (72 / 58), and on the sources arm
-> with the sentence 2.1 (69 / 48, p = 0.06). *Limits.* A sample; one answer
+> 1.4 points and cannot be told from chance (72 / 58), on the sources arm with
+> the sentence 2.1 (69 / 48, p = 0.06), on the sources arm without it nothing
+> (60 / 62); no arm loses significantly. *Limits.* A sample; one answer
 > sitting; one reading model; a name written another way fragments unless the reader tied
 > the two from both sides (*Louis XV of France* beside *Louis XV*); homonyms
 > pass; paragraph-concept placements are counted, not judged. *Decision.* The
@@ -50,9 +51,9 @@
 > (`naming_guard`), exposed on the benchmark's ingest script
 > (`--naming-guard`); whether it replaces v2 is for human review, since it
 > changes the linker's identity rule (PHX-1051): it meets the ticket's two
-> criteria on wrong placements, not the one on fragmentation, and its answers
-> gain where the prompt lacks the yes/no sentence and are level where it has
-> it.
+> criteria on wrong placements, not the one on fragmentation, and of its
+> answers only the typed Constellation without the yes/no sentence gains
+> clearly.
 
 **Status:** 2026-11-10, identity measured with one judge on 2Wiki;
 2026-11-28, the second judge and the answer sitting. PHX-1122 done; the
@@ -67,8 +68,10 @@ paragraph concepts landed. Reports: the `IngestRunReport`s
 (names_entities); under `data/run_reports/phx1122/` the controls, the audit
 items, the sample, the base-rate items, Claude's verdicts, the summaries of the
 sample and of the base rate (`audit_summary_names_sample.json`,
-`base_summary_names.json`), and the demo's items, verdicts and summary as
-`demo_*`.
+`base_summary_names.json`; with deepseek-chat's verdicts beside them,
+`audit_judgments_deepseek_names_sample.jsonl`, `base_judgments_deepseek_names.jsonl`,
+`audit_summary_names_sample_two_judges.json`, `base_summary_names_two_judges.json`),
+and the demo's items, verdicts and summary as `demo_*`.
 **Code:** the two 2Wiki builds ran at `a9d525b`, whose linker and resolver are
 this branch's byte for byte; the reader, the replay, `ingest_cached_readings`
 and the ingest script differ by PHX-1121's accrual switches, off in these
@@ -175,9 +178,9 @@ to another node of the same name, and 400 mentions sampled as not moved, each
 judged on its v2 node. Claude Opus 5.5 judged them in 128 blind batches of a
 Claude Code workflow — one candidate node at a time, never both, each node
 shown with the description it was created with. deepseek-chat, PHX-1120's
-other judge, has not judged them: its balance ran out on 2026-11-08 and is
-still out. The demo's moves had both judges, deepseek-chat before the balance
-ran out.
+other judge, judged the same items on 2026-11-28 through the project's
+provider, one call per judgment (0.31 EUR); the demo's moves had both judges
+before its balance ran out on 2026-11-08.
 
 **The base rate.** PHX-1120's base rate is 400 links of the v2 build, drawn
 (seed 0) from the 42,156 mentions whose node kept its name between PHX-1118's
@@ -189,7 +192,10 @@ here is therefore 400 links drawn at random from all 43,118 of the names build
 base rate is PHX-1120's sample re-read with the same single judge. The two
 frames differ by the 962 mentions accrual moved; over all links, by the same
 name test, v2's share on a node of another name is the same 15.0% the sample
-shows.
+shows. The control the ticket names is in the sample's items too — 400
+mentions that did not move, each judged on its node — and reads, where both
+judges agree, 3 right and 1 wrong on a node of another name and 2 wrong of 84
+decided named re-mentions (6 disagreements).
 
 **Identity controls.** PHX-1051's (`scripts/mesh_identity_controls.py`):
 entity count, in-degree, gold names, where the mentions moved against v2, and
@@ -405,12 +411,11 @@ paragraph. Where a paragraph concept lands is not judged here.
 
 ## What was measured — the answers
 
-One sitting on 2026-11-28, shared with PHX-1121's four builds
-([`accrual_guards.md`](accrual_guards.md)): PHX-1118's five arms on v2 (PHX-1118's
+One sitting on 2026-11-28, shared with PHX-1121's four builds: PHX-1118's five arms on v2 (PHX-1118's
 `data/mesh-2wiki-off`), names and names_entities, 1,000 questions, from a
 snapshot of `main` at `ddee0d3` (the read path is this branch's; the guard acts
 only when a mesh is written), deepseek-chat named (served by deepseek-flash),
-no fallback; 5,000 answers per build, none failed, about 1.0 USD per build.
+no fallback; 5,000 answers per build, none failed, 1.01 to 1.15 USD per build.
 Run files `data/run_reports/qa_constellation/2wiki_1000_guards_{off,names,names-entities}.json`.
 
 | exact match (ceiling) | v2 | names | names_entities |
@@ -418,7 +423,7 @@ Run files `data/run_reports/qa_constellation/2wiki_1000_guards_{off,names,names-
 | passages | 45.3 (55.4) | 45.5 (55.4) | 44.7 (55.4) |
 | constellation_typed | 47.1 (61.0) | **51.7** (61.5) | 51.5 (61.2) |
 | constellation_typed_yn | 50.7 (61.0) | 52.1 (61.5) | 52.0 (61.2) |
-| constellation_sources | 52.5 (68.0) | 52.3 (67.4) | 52.3 (67.7) |
+| constellation_sources | 52.5 (68.0) | 52.3 (67.4) | 51.5 (67.7) |
 | constellation_sources_yn | 53.2 (68.0) | 55.3 (67.4) | 54.6 (67.7) |
 
 | better / worse against v2 (p) | names | names_entities |
@@ -430,21 +435,28 @@ Run files `data/run_reports/qa_constellation/2wiki_1000_guards_{off,names,names-
 | passages (the same prompts in every build) | 31 / 29 (0.90) | 18 / 24 (0.44) |
 
 The two guards are not told apart by their answers (names against
-names_entities 35 / 33 on the typed Constellation): the paragraph-concept
-layer, which only names changes, shows in none of the arms. The gain on the
-typed Constellation is on entity answers (48.3% → 53.0%, 70 / 31), and its
-ceiling barely moves (71.7% → 72.0% there): of the questions it gains, 41 had
-the gold in both builds' material and 20 only in the guard's, of those it
-loses 15 and 13. Most of the gain is read rather than found. The same arm with the yes/no sentence was already at 51.0%
-on entity answers under v2, and the guard adds little to it (52.3%, 57 / 46):
-in this sitting the sentence and the guard repair much the same answers, and
-how they overlap is not shown. On the sources arm with the sentence the guard
-gains on yes/no questions (64.5% → 73.6%, 13 / 3) and not on entity answers
-(49 / 41).
+names_entities 35 / 33 on the typed Constellation; the identical-prompt
+passages arm differs 22 / 14 between the same two builds): an effect of the
+paragraph-concept layer, which only names changes, is not detected in any
+arm. The gain on the
+typed Constellation is mostly on entity answers (48.3% → 53.0%, 70 / 31;
+yes/no 16 / 11, dates 4 / 2), and the ceiling there barely moves (71.7% →
+72.0%). Over all questions, of the 90 it gains, 41 had the gold in both
+builds' material, 20 only in the guard's and 29 in neither; of the 44 it
+loses, 15, 13 only in v2's, and 16. The net +46 is +26 where both held the
+gold, +7 where one did, +13 where neither did; our reading, not tested: more
+of it is read than found. The same arm with the yes/no sentence was already at
+51.0% on entity answers under v2, and the guard adds little to it (52.3%,
+57 / 46). Of the guard's 70 entity gains on the typed arm, 22 are among the 40
+the sentence gains under v2: the two overlap, and most of the guard's repairs
+are not the sentence's. Read after the fact on 110 yes/no questions: on the
+sources arm with the sentence the guard gains there (64.5% → 73.6%, 13 / 3),
+on the sources arm without it it loses there (7 / 14) — not a stable effect.
 
 The answers do not weigh the corrections against the fragmentation one by
-one; they say that in this sitting the guard's net effect on retrieval is not
-negative on any arm, and positive on one.
+one; they say that in this sitting no arm loses significantly under the guard
+(the lowest point estimate is −1.0 on the sources arm under names_entities,
+54 / 64, p = 0.41), and one gains.
 
 ## Against the acceptance
 
@@ -462,7 +474,7 @@ negative on any arm, and positive on one.
 - *The answer arms against an unchanged baseline.* Measured, one sitting:
   the typed Constellation gains 4.6 points under names (90 / 44,
   p = 9 × 10⁻⁵); with the yes/no sentence 1.4 (72 / 58, p = 0.25); no arm
-  loses.
+  loses significantly.
 
 ## What this does not show
 
@@ -482,7 +494,8 @@ negative on any arm, and positive on one.
   sides fragments, and the fragments wait for a consolidation pass that merges
   candidates; none was run on these builds.
 - **Homonyms.** A node bearing the name is admitted whoever it is; within a
-  name the guard lost 25 against 9 gains. The accent fold adds one pair of its
+  name the guard lost 25 against 9 gains by Claude, 21 against 8 where both
+  judges agree (per label 5 against 12, p = 0.14). The accent fold adds one pair of its
   own (*León*, *Léon*).
 - **One corpus, one reading model, a small demo.** The readings are
   deepseek-chat's; the demo has 53 moves. 2Wiki names its entities by their

@@ -58,13 +58,16 @@ resolution: >
   sitting, shared with PHX-1121's builds: the typed Constellation 47.1% under
   v2, 51.7% under names (90 / 44, p = 9e-5), 51.5% under names_entities
   (85 / 41); with the yes/no sentence +1.4 (72 / 58, p = 0.25); the sources
-  arm with the sentence +2.1 (69 / 48, p = 0.06); no arm loses. The default
-  stays v2.
+  arm with the sentence +2.1 (69 / 48, p = 0.06); no arm loses significantly.
+  The base rate is a random draw of the names build's links, not the control
+  of unmoved mentions the acceptance names; that control, in the sample's
+  items, reads 3 right and 1 wrong on a node of another name and 2 wrong of
+  84 decided named re-mentions where both judges agree. The default stays v2.
 relates_to:
   - PHX-1051   # the guard this tightens
   - PHX-1120   # the audit that measured it
   - PHX-1121   # the same-name extension of the audit, and the answer sitting it shares
-  - PHX-1123   # the fallback fix; both answer sittings wait on the DeepSeek balance it met
+  - PHX-1123   # the fallback fix; the answer sitting it discarded was made again on 2026-11-28
 linked_docs:
   - docs/etappes/mention_audit.md
   - docs/etappes/naming_guard.md
