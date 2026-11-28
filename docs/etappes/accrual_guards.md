@@ -20,19 +20,24 @@
 > gains; it takes 129 of PHX-1118's 381 losses away and makes 60 of its own.
 > What a name test cannot reach is left: the right node's drift was possible in
 > 184 of the 312, and 42 went to *Paris* the Trojan prince, whose name a mention
-> of the city bears. The answer sitting is outstanding: the DeepSeek balance
-> ran out under it, and its runs were discarded (PHX-1123). *Limits.* One
+> of the city bears. In one answer sitting on all four builds, both guards
+> together keep the whole answer gain: the typed Constellation goes from 47.1%
+> without accrual to 53.3% (94 better, 32 worse, p = 3 × 10⁻⁸), against 52.6%
+> for PHX-1118's unguarded arm (named-kept against it 44 / 37, p = 0.51);
+> entity answers 48.3% → 54.4%, dates 13.0% → 24.1%. *Limits.* One
 > reading model and one answering model; the audit judges where mentions sit,
 > not what accrued, and the first guard still accrues a homonym's text under the
 > name they share; the name test is exact, so a mention under a variant name
 > (*Louis XV of France* for *Louis XV*) adds nothing to its node; with the
 > identity vector kept, the description a reader sees and the vector the linker
-> matches are two different texts. *Decision.* For identity, the second guard
-> makes accrual neutral and the first alone does not; which, if either, becomes
-> the default (PHX-1119) waits on the answers.
+> matches are two different texts; one answer sitting. *Decision.* PHX-1121 is
+> met by both guards together: an answer gain over the build without accrual
+> at p < 0.05, and no mention lost. They are the guards PHX-1119 would make the
+> default; PHX-1133 first measures them on HotpotQA, where a reading of 2Wiki
+> has failed to carry over before.
 
-**Status:** 2026-11-08, the identity half measured; the answer sitting waits
-on the DeepSeek balance (PHX-1123). PHX-1121 stays in progress.
+**Status:** 2026-11-08, the identity half measured; 2026-11-28, the answer
+sitting. PHX-1121 done.
 **Instrument:** `scripts/mesh_qa_mesh_ingest.py --accrue-descriptions` (guard 1
 is its default; `--keep-identity-vector` adds guard 2; `--accrue-unnamed`
 gives PHX-1118's arm) built `data/mesh-2wiki-named` and
@@ -42,7 +47,9 @@ and its blind batches; `scripts/mesh_identity_controls.py`. Reports: the
 `01M6YF3ESHM039MNBPF876JWF2` (named-kept); the controls, the audit items,
 both judges' verdicts and their summaries for the on and named arms, and
 deepseek-chat's on named-kept's 400 control mentions (it has no moves), under
-`data/run_reports/phx1121/`.
+`data/run_reports/phx1121/`. The answer runs are
+`data/run_reports/qa_constellation/2wiki_1000_guards_<build>.json`, their logs
+under `data/run_reports/phx1121/sitting_20261128/`.
 Code: the PHX-1121 change at commits `0d3794e` (named) and `91f1d0d`
 (named-kept) equals this branch's except for two comments; their base,
 `efb798e`, predates the PHX-1116 review fixes, PHX-1120 and PHX-1123, which
@@ -187,12 +194,62 @@ losses and the gains.
 
 ## What was measured — the answers
 
-Not yet. The four answer runs of 2026-11-08 ran into an exhausted DeepSeek
-balance, and the project's default fallback answered part of their calls with
-another model under deepseek-chat's name; they were stopped and discarded
-before any pairing, and the harness now answers with the model it names or not
-at all (PHX-1123). The sitting is the one described above: four builds, five
-arms, one model, paired.
+The four answer runs of 2026-11-08 ran into an exhausted DeepSeek balance, and
+the project's default fallback answered part of their calls with another model
+under deepseek-chat's name; they were discarded before any pairing (PHX-1123).
+The sitting was made again on 2026-11-28: PHX-1118's five arms on the four
+builds, and on PHX-1122's two in the same sitting, from a snapshot of `main` at
+`ddee0d3`, deepseek-chat named (served by deepseek-flash), no fallback, behind
+the spend limit; 5,000 answers per build, none failed, 1.15 to 1.41 USD per
+build. While the second build was being answered the laptop went onto battery
+and the run was stopped for 36 minutes; its answers are complete.
+
+| exact match (ceiling) | off | on (PHX-1118) | named | named-kept |
+|---|---:|---:|---:|---:|
+| passages | 45.3 (55.4) | 45.1 (55.4) | 46.0 (55.4) | 45.6 (55.4) |
+| constellation_typed | 47.1 (61.0) | 52.6 (66.8) | 52.8 (64.3) | **53.3** (64.8) |
+| constellation_typed_yn | 50.7 (61.0) | 53.9 (66.8) | 53.9 (64.3) | 54.9 (64.8) |
+| constellation_sources | 52.5 (68.0) | 52.7 (71.5) | 53.2 (69.9) | 53.6 (70.0) |
+| constellation_sources_yn | 53.2 (68.0) | 56.3 (71.5) | 56.4 (69.9) | 56.1 (70.0) |
+
+Paired against off, question for question:
+
+| better / worse (p) | on (PHX-1118) | named | named-kept |
+|---|---|---|---|
+| constellation_typed | 100 / 45 (6 × 10⁻⁶) | 96 / 39 (1 × 10⁻⁶) | **94 / 32 (3 × 10⁻⁸)** |
+| constellation_typed_yn | 88 / 56 (0.0095) | 79 / 47 (0.006) | 84 / 42 (2 × 10⁻⁴) |
+| constellation_sources | 68 / 66 (0.93) | 56 / 49 (0.56) | 57 / 46 (0.32) |
+| constellation_sources_yn | 81 / 50 (0.009) | 74 / 42 (0.004) | 65 / 36 (0.005) |
+| passages (the same prompts in every build) | 22 / 24 (0.88) | 31 / 24 (0.42) | 25 / 22 (0.77) |
+
+PHX-1118's own result comes back in this sitting: +5.5 on the typed
+Constellation (100 / 45; in October +4.9, 104 / 55). The passages arm reads
+identical prompts in all four builds, so its 46 to 55 changed answers per
+build are the sitting's own noise, with no direction. The three accrual
+builds are not told apart by their answers: named-kept against on 44 / 37
+(p = 0.51), against named 31 / 26 on the typed Constellation; on the sources
+arm with the sentence 42 / 44 and 29 / 32. Where the gain lies, for the typed
+Constellation, off against named-kept:
+
+| | n | EM off → named-kept | ceiling off → named-kept (on) | better / worse |
+|---|---:|---|---|---|
+| entity | 836 | 48.3 → 54.4 | 71.7 → 75.4 (77.0) | 77 / 26 (5 × 10⁻⁷) |
+| date | 54 | 13.0 → 24.1 | 14.8 → 25.9 (31.5) | 7 / 1 (0.07) |
+| yes/no | 110 | 54.5 → 59.1 | — | 10 / 5 (0.30) |
+
+On the pools of PHX-1127 the typed Constellation gains on both: 51 / 12 on the
+521 questions that do not name their answer, 43 / 20 on the 479 that do.
+
+## Against the acceptance
+
+- *A guarded arm keeps an answer gain over off, typed Constellation, p < 0.05.*
+  Met by both: named 96 / 39 (p = 1 × 10⁻⁶), named-kept 94 / 32
+  (p = 3 × 10⁻⁸).
+- *And loses fewer mentions than PHX-1118's arm, counted the same way* (381
+  where the judges agree). Met by both: named 312, named-kept 0.
+- The guard to carry forward is named-kept: the same gain as PHX-1118's arm
+  within the sitting's noise, with every link decision the build without
+  accrual made.
 
 ## What this does not show
 
@@ -203,8 +260,9 @@ arms, one model, paired.
   node of another entity (deepseek-chat alone), and under both guards *Paris*
   the prince carries the city's sentences. That the 4,145 accrued descriptions
   describe their own entity is not shown.
-- **One reading, one answering model.** The readings are deepseek-chat's, as in
-  PHX-1118.
+- **One reading, one answering model, one sitting.** The readings are
+  deepseek-chat's, as in PHX-1118; the answers are one sitting's, in which
+  identical prompts change their score on about 5% of the questions.
 - **One corpus.** 2Wiki names its entities by their article titles; on an
   epithet-heavy text such as the shipped Theogony demo, guard 1 would decline
   more re-mentions that do name the right entity.
@@ -252,4 +310,13 @@ THEOGONY_LLM__PROVIDER=deepseek THEOGONY_LLM__MODEL_ID=deepseek-chat \
 .venv/bin/python scripts/mesh_mention_audit.py summarise --items data/run_reports/phx1121/audit_items_named.jsonl \
   --judgments data/run_reports/phx1121/audit_judgments_deepseek_named.jsonl \
   --second data/run_reports/phx1121/audit_judgments_claude_named.jsonl
+# the answer sitting, one run per build, on the same day (deepseek-chat, no fallback, 5 USD limit each)
+for b in off on named named-kept; do
+  THEOGONY_LLM__PROVIDER=deepseek THEOGONY_LLM__MODEL_ID=deepseek-chat \
+    .venv/bin/python scripts/mesh_qa_constellation.py --root data/mesh-2wiki-$b \
+    --arms passages,constellation_typed,constellation_typed_yn,constellation_sources,constellation_sources_yn \
+    --passage-vectors data/mesh-2wiki/passage_vectors.npy --out data/run_reports/qa_constellation/2wiki_1000_guards_$b.json
+done
+.venv/bin/python scripts/mesh_qa_pair_runs.py --a data/run_reports/qa_constellation/2wiki_1000_guards_off.json \
+  --b data/run_reports/qa_constellation/2wiki_1000_guards_named-kept.json
 ```
