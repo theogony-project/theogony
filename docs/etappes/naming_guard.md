@@ -279,23 +279,30 @@ either guard against 0.66 under v2, above the report's threshold of 0.60.
 
 ### Where the mentions went
 
-Claude Opus 5.5, one judge:
+Two judges, as in PHX-1120: Claude Opus 5.5 in blind batches, one candidate
+node at a time, and deepseek-chat through the project's provider, one call per
+judgment. They agree on 97.1% of the 5,102 judgments of the sample (κ = 0.94).
 
-| of the judged items | moved by name (2,000 of 6,249) | moved within a name (351) |
-|---|---:|---:|
-| v2's node wrong, names' node right | 1,607 | 9 |
-| v2's node right, names' node wrong | 9 | 25 |
-| both right | 327 | 314 |
-| — of which names keeps v2's node beside a new one | 280 | 10 |
-| both wrong | 47 | 2 |
-| unclear | 10 | 1 |
+| of the judged items | by name (2,000 of 6,249): Claude | deepseek-chat | both | within a name (351): Claude | deepseek-chat | both |
+|---|---:|---:|---:|---:|---:|---:|
+| v2's node wrong, names' node right | 1,607 | 1,540 | **1,519** | 9 | 11 | **8** |
+| v2's node right, names' node wrong | 9 | 13 | **9** | 25 | 30 | **21** |
+| both right | 327 | 395 | 313 | 314 | 307 | 302 |
+| — of which names keeps v2's node beside a new one | 280 | | | 10 | | |
+| both wrong | 47 | 52 | 43 | 2 | 3 | 1 |
+| unclear, or the judges disagree | 10 | 0 | 116 | 1 | 0 | 19 |
 
-Per label, since mentions of one label tend to move together: of the 1,638
-labels among the 2,000 sampled moves, 1,340 moved net better and 8 net worse
-(sign test, p < 10⁻¹⁰⁰); among the same-name moves 5 against 16 (p = 0.027).
-Of the 400 mentions sampled as not moved, each judged on its v2 node, the judge
-calls 3 wrong; one of the 400, *film* at paragraph 5700, did leave a
-paragraph-concept node, and was judged unclear.
+The split of the right-on-both-sides moves into those that leave a second node
+and those that do not is read from the nodes' names, on Claude's verdicts
+alone. Per label, since mentions of one label tend to move together: of the
+1,638 labels among the 2,000 sampled moves, 1,340 moved net better and 8 net
+worse by Claude, 1,282 and 9 by deepseek-chat, and 1,264 and 8 counting only
+the moves both judges agree on (sign test, p < 10⁻¹⁰⁰ each); among the
+same-name moves 5 against 16 by Claude (p = 0.027), 5 against 12 where both
+agree (p = 0.14). Of the 400 mentions sampled as not moved, each judged on its
+v2 node, Claude calls 3 wrong, deepseek-chat 8, both 3; one of the 400, *film*
+at paragraph 5700, did leave a paragraph-concept node, and Claude judged it
+unclear.
 
 **What got better.** 1,127 of the 1,607 now sit on a node they minted
 themselves, where v2 had put them on another entity's; of the rest, 476 linked
@@ -347,16 +354,18 @@ homonyms apart.
 
 ### The base rate
 
-| link, of 400 drawn at random (one judge) | v2: PHX-1120's sample, from the 42,156 links accrual did not move (seed 0) | names: from all 43,118 links (seed 1122) |
-|---|---|---|
-| minted its own node | 261 right | 296 right |
-| linked to an existing node it names | 72 right, 7 wrong | 94 right, 8 wrong |
-| linked to an existing node of another name | 9 right, 51 wrong | 2 right, 0 wrong |
-| wrong in all | 58 | 8 |
+| link, of 400 drawn at random | v2: PHX-1120's sample, from the 42,156 links accrual did not move (seed 0), Claude | names: from all 43,118 links (seed 1122), Claude | names, deepseek-chat | names, both agree |
+|---|---|---|---|---|
+| minted its own node | 261 right | 296 right | 296 right | 296 right |
+| linked to an existing node it names | 72 right, 7 wrong | 94 right, 8 wrong | 94 right, 8 wrong | **92 right, 6 wrong** (4 disagree) |
+| linked to an existing node of another name | 9 right, 51 wrong | 2 right, 0 wrong | 2 right, 0 wrong | **2 right, 0 wrong** |
+| wrong in all | 58 | 8 | 8 | 6 |
 
 *Named* is PHX-1120's test: the label equals the node's name after case,
 accents and punctuation are set aside. With both judges, PHX-1120's v2 rows
-read 71 / 6 (2 disagreements) and 9 / 45 (6). The two links of another name
+read 71 / 6 (2 disagreements) and 9 / 45 (6). On the names build the two
+judges agree on 396 of the 400 (κ = 0.74; the four are *Marie of Burgundy*,
+*1919*, *Russia* and *Murali*). The two links of another name
 under names are ties the reader made from both sides: *Anhalt-Bernburg* onto
 *Principality of Anhalt-Bernburg*, *Nice Guys* onto *High Hopes*, a title of
 the same film. Of the 8 wrong named links, 7 are homonyms or namesakes, as
@@ -400,14 +409,12 @@ homonym losses within a name, and the paragraph-concept layer that
 ## Against the acceptance
 
 - *Agreed wrong placements on a differently named node below PHX-1120's 45 of
-  400.* None of 400 by one judge, on a fresh random draw of the names build
-  rather than a control of mentions that did not move (see the base rate).
-  With 2 such links in the sample, the agreed count stays below 45 whatever the
-  second judge says.
+  400.* Met: none of 400 where both judges agree (2 such links, both right to
+  both), on a fresh random draw of the names build rather than a control of
+  mentions that did not move (see the base rate).
 - *The wrong rate among named re-mentions no higher than its 6 of 77 decided.*
-  8 of 102 by one judge, 7.84%: 0.05 points above the 7.79% of 6 of 77, which is
-  an agreed rate; the same judge on v2's sample gives 7 of 79, 8.86%.
-  Undecided until the second judge.
+  Met: 6 of 98 decided where both judges agree, 6.1% against 7.8%; by either
+  judge alone 8 of 102, 7.8%.
 - *Without fragmenting the entities that are linked correctly today.* Not met:
   about 875 moves by name and 10 of the 351 within a name put a mention of an
   entity on a second node, and four gold answers now stand on two nodes of one
@@ -416,9 +423,9 @@ homonym losses within a name, and the paragraph-concept layer that
 
 ## What this does not show
 
-- **One judge on 2Wiki.** Claude Opus 5.5 judged the sample and both base
-  rates; the two judges agreed at κ = 0.78 on the demo and at 0.95 on
-  PHX-1120's 2Wiki items. The agreed counts wait on deepseek-chat.
+- **Two judges, one of them the reading model.** deepseek-chat read the
+  corpus and judges where its mentions went; Claude Opus 5.5 is the other. They
+  agree at κ = 0.94 on the sample, 0.74 on the base rate, 0.78 on the demo.
 - **A sample.** 2,000 of 6,249 moves by name; the counts over all moves carry
   the margins given. The base rates are 400 links each, drawn on different
   builds from different frames. Whether a move leaves a second node is read
