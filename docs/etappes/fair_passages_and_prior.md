@@ -31,21 +31,27 @@
 > few pairs for the ticket's rule to decide, as are the cells where the
 > material holds the answer (18 / 5, 10 / 8). Over all 1,000 questions it
 > lifts every arm it was tried on: the typed Constellation 4.7 points, the
-> sources arm with the sentence 3.7 (to 57.1%), five passages 5.8. *Limits.*
-> One sitting, one model, one corpus so far; HotpotQA's half of PHX-1132 is
-> outstanding; four of PHX-1132's six cells on 2Wiki stay undecided under its
-> fifty-pair rule, and the two that are met rest on 16 and 9 discordant pairs.
-> *Decision.* PHX-1131 closes with all three expectations contradicted, and
-> the README's figure changes as the ticket said it would: the Constellation
-> with its sources does not beat plain retrieval once the passages get the
-> sentence and as much text. PHX-1132's condition for calling the fall the
-> prompt's — (1) and (3) met on both corpora — can no longer be met, since
-> (3) is undecided on 2Wiki; the documents that quote the fall keep it.
+> sources arm with the sentence 3.7 (to 57.1%), five passages 5.8. On
+> HotpotQA's 811 bridge questions, in a second sitting, the same reading
+> comes back: 21 / 6 and 24 / 0 where the material misses, against the prior
+> then 25 / 24 and 19 / 15, where it holds 16 / 7 and 19 / 5 — met, undecided,
+> undecided, for both arms — and over all 1,000 questions +2.9, +3.7 and +2.3;
+> five passages with the permission (57.4%) stay ahead of every Constellation
+> arm. *Limits.* One sitting per corpus, one model; eight of PHX-1132's twelve
+> cells stay undecided under its fifty-pair rule, and the four that are met
+> rest on 9 to 27 discordant pairs. *Decision.* PHX-1131 closes with all three
+> expectations contradicted, and the README's figure changes as the ticket said
+> it would: the Constellation with its sources does not beat plain retrieval
+> once the passages get the sentence and as much text. PHX-1132 closes with
+> (1) met on both corpora for both arms and (2) and (3) undecided on both: the
+> ticket's condition for calling the fall the prompt's — (1) and (3) met on
+> both corpora — is not met, nor is its other branch, (1) contradicted; the
+> documents that quote the fall keep it.
 
 **Status:** 2026-11-28. PHX-1131 measured; README.md, llms.txt, AGENTS.md and
 a dated note in `yes_no_and_sources.md` are corrected in the same change.
-PHX-1132's 2Wiki half measured; its HotpotQA sitting is queued behind the
-replay of PHX-1133, with which it shares a sitting.
+PHX-1132's 2Wiki half measured the same day; its HotpotQA half that evening,
+in the sitting it shares with PHX-1133.
 **Instrument:** `scripts/mesh_qa_constellation.py` on `data/mesh-2wiki`
 (PHX-1110's mesh, 0 ticks), deepseek-chat named, no fallback, behind the spend
 limit, temperature 0, 48 output tokens, SQuAD exact match against the answer
@@ -56,7 +62,14 @@ or four-digit number counts as a date, which puts two film titles among the
 54 dates and one date among the entities). `--sizes-only` counted the prompts
 beforehand (`data/run_reports/phx1131/sizes_2wiki.json`). Run file
 `data/run_reports/qa_constellation/2wiki_1000_phx1131_1132.json`: 11,000
-answers, all from deepseek-chat (served by deepseek-flash), 1.56 USD.
+answers, all from deepseek-chat (served by deepseek-flash), 1.56 USD. The
+HotpotQA half on `data/mesh-hotpotqa` (PHX-1128's mesh, 0 ticks), the pool
+there the 811 bridge questions: run file
+`data/run_reports/qa_constellation/hotpotqa_1000_phx1132.json`, 7,000 answers,
+all from deepseek-chat (served by deepseek-flash), 1.25 USD. PHX-1132's three
+`_prior` arms took about 0.41 USD of the 2Wiki sitting by their share of its
+prompt text; with the HotpotQA run about 1.7 USD, under the 2 USD the ticket
+allowed.
 **Code:** the sitting ran at `2fdedb3`; the arms already measured build the
 same system and user prompts byte for byte as on `main` (checked by a
 reviewing agent on 144 prompts of the test mesh, and pinned in
@@ -186,6 +199,55 @@ material holds the answer (40 / 17, p = 0.003). Our reading, not tested:
 there an ONLY prompt also withholds what the material and the prior know
 together.
 
+### PHX-1132 on HotpotQA: the second corpus
+
+The second sitting, on `data/mesh-hotpotqa`, answered seven arms: closed_book,
+passages, passages_prior, constellation_typed, constellation_typed_prior,
+constellation_sources_yn and constellation_sources_yn_prior. Read on the 811
+bridge questions (HotpotQA's `answer_unnamed`), by whether the arm's material
+holds the answer:
+
+| X (misses / holds) | X misses: X_prior vs X | X misses: X vs closed_book | X misses: X_prior vs closed_book | X holds: X_prior vs X |
+|---|---|---|---|---|
+| constellation_typed (415 / 396) | **21 / 6** (p = 0.006) | 22 / 36 (p = 0.087) | 25 / 24 (p = 1) | 16 / 7 (p = 0.093) |
+| constellation_sources_yn (321 / 490) | **24 / 0** (p = 1 × 10⁻⁷) | 11 / 31 (p = 0.003) | 19 / 15 (p = 0.61) | 19 / 5 (p = 0.007) |
+| passages, no expectation (186 / 625) | 19 / 1 (p = 4 × 10⁻⁵) | 7 / 12 (p = 0.36) | 22 / 9 (p = 0.029) | 24 / 24 (p = 1) |
+
+**(1) The instruction made the fall — met for both arms,** 21 / 6 and 24 / 0.
+The fall itself is not what it was in PHX-1128's sitting for the typed Constellation:
+22 / 36 (p = 0.087) where PHX-1128 counted 18 / 42 (p = 0.003), the same
+direction, not the same clearness. For the sources arm with the sentence,
+whose fall on HotpotQA had not been measured, it is 11 / 31 (p = 0.003).
+**(2) The fall is undone — undecided for both,** on 49 and 34 discordant
+pairs: the typed cell one pair short of the rule's fifty, and level at
+25 / 24.
+**(3) The permission costs nothing where the material holds the answer —
+undecided for both** (23 and 24 pairs). The sources arm leans ahead (19 / 5,
+p = 0.007), which the rule does not grant.
+
+| arm | EM, all 1,000 | ceiling | EM, bridge (811) | ceiling there | EM, comparison (189) |
+|---|---:|---:|---:|---:|---:|
+| closed_book | 34.2 | — | 27.5 | — | 63.0 |
+| passages | 55.1 | 75.5 | 51.2 | 77.1 | 72.0 |
+| passages_prior | **57.4** | 75.5 | 53.4 | 77.1 | 74.6 |
+| constellation_typed | 44.0 | 50.0 | 39.0 | 48.8 | 65.6 |
+| constellation_typed_prior | 46.9 | 50.0 | 41.9 | 48.8 | 68.3 |
+| constellation_sources_yn | 46.7 | 60.7 | 41.8 | 60.4 | 67.7 |
+| constellation_sources_yn_prior | 50.4 | 60.7 | 46.5 | 60.4 | 67.2 |
+
+Over all 1,000 questions the permission lifts the typed Constellation from
+44.0% to 46.9% (46 / 17, p = 3 × 10⁻⁴), the sources arm with the sentence from
+46.7% to 50.4% (47 / 10, p = 8 × 10⁻⁷), and five passages from 55.1% to 57.4%
+(52 / 29, p = 0.014). It does not change the order: five passages, with the
+permission or without, lead every Constellation arm. The arms PHX-1128's
+sitting also answered come back within 1.2 points: closed_book 34.2 (34.3),
+passages 55.1 (53.9), constellation_typed 44.0 (43.9). Over all 1,000 the gain
+lies mostly where the material misses (27 / 6, 26 / 1 and 24 / 1); where it
+holds the answer it is 19 / 11, 21 / 9 and, for five passages, 28 / 28. The
+reading offered for 2Wiki's passages above — that an ONLY prompt also
+withholds what the material and the prior know together — does not come back
+here.
+
 ## What this changes
 
 - **The README's figure,** by the consequences written into PHX-1131: the
@@ -195,10 +257,13 @@ together.
   (146 / 139, p = 0.72) with it on both sides. README.md, llms.txt and
   AGENTS.md, which quote the figure, say so; `yes_no_and_sources.md` carries a
   dated note.
-- **The fall below the prior.** By PHX-1132's consequences nothing changes
-  yet in the documents that quote it, and because (3) is undecided on 2Wiki
-  for both arms, the ticket's condition for calling the fall the prompt's
-  cannot be met by the HotpotQA sitting.
+- **The fall below the prior.** By PHX-1132's consequences nothing changes in
+  the documents that quote it: (1) is met on both corpora for both arms, and
+  (3) is undecided on both, so neither the branch that calls the fall the
+  prompt's nor the one that leaves its cause open applies. What the two
+  sittings do show, and the documents do not yet say: where the material
+  misses, the permission wins back answers on both corpora (15 / 1, 9 / 0,
+  21 / 6, 24 / 0), and no cell against the prior is then decided either way.
 - **Not changed, and not decided here,** as PHX-1132 wrote: the harness's
   material prompt; changing it would make every earlier run a different
   baseline.
@@ -215,7 +280,12 @@ together.
 - **The sentence's effect on passages was not foreseen**, and its mechanism is
   read from the wins, not tested.
 - **PHX-1132's undecided cells.** Under fifty discordant pairs the rule grants
-  nothing, in either direction.
+  nothing, in either direction — eight of twelve cells, one of them on 49
+  pairs.
+- **The fall moves between sittings.** On HotpotQA the typed Constellation's
+  fall below the prior was 18 / 42 in PHX-1128's sitting and is 22 / 36 here, on the
+  same mesh, questions and model; what the permission undoes is therefore
+  measured against a fall that is itself not steady.
 - **`gold_in_context` is a string match**, so "holds" and "misses" are
   approximations; yes/no golds rarely stand in any material.
 
@@ -232,9 +302,16 @@ THEOGONY_LLM__PROVIDER=deepseek THEOGONY_LLM__MODEL_ID=deepseek-chat \
   --arms closed_book,passages,passages_yn,passages_long,passages_long_yn,passages_prior,constellation_typed,constellation_typed_prior,constellation_sources,constellation_sources_yn,constellation_sources_yn_prior \
   --long-passage-k 15 --passage-vectors data/mesh-2wiki/passage_vectors.npy \
   --out data/run_reports/qa_constellation/2wiki_1000_phx1131_1132.json
+# the HotpotQA half
+THEOGONY_LLM__PROVIDER=deepseek THEOGONY_LLM__MODEL_ID=deepseek-chat \
+  .venv/bin/python scripts/mesh_qa_constellation.py --root data/mesh-hotpotqa --dataset hotpotqa \
+  --arms closed_book,passages,passages_prior,constellation_typed,constellation_typed_prior,constellation_sources_yn,constellation_sources_yn_prior \
+  --out data/run_reports/qa_constellation/hotpotqa_1000_phx1132.json
 ```
 
-The cells above, from the run file, with no import from the repository:
+The cells above, from the run file, with no import from the repository (for
+the HotpotQA run file the PHX-1131 lines do not apply, and `UNNAMED` is
+`{"bridge"}`):
 
 ```python
 import json
