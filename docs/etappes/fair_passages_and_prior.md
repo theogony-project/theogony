@@ -15,9 +15,9 @@
 > counted beforehand with no call made: fifteen passages, 9,188 characters
 > against 9,161. *Result.* The old figures come back in the same sitting
 > (+8.0 and +8.5 against five passages without the sentence). The sentence is
-> not neutral for passages: it lifts them 5.2 points, most of it on questions
-> that ask which of two films or people, where the plain prompt often answered
-> with a director or with the other name. With the sentence on both sides the lead over
+> not neutral for passages: it lifts them 5.2 points (69 / 17), half of the
+> wins on questions that ask which of two films or people, where the plain
+> prompt often answered with a director or with the other name. With the sentence on both sides the lead over
 > five passages is 3.3 points (157 / 124, p = 0.056); at equal length and with
 > the sentence on both it is 0.7 (146 / 139, p = 0.72). The lead that remains
 > is the material's: the sources arm holds the answer more often than fifteen
