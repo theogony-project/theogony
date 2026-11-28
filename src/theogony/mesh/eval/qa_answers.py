@@ -29,6 +29,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Any
 
+from theogony.agents.spend import RunMustStop
 from theogony.mesh.eval.qa_retrieval import QAPassage, QAQuestion
 
 ARMS = ("closed_book", "bm25", "knn", "sa_ppr")
@@ -104,6 +105,9 @@ class QAAnswerResult:
     #: no call succeeded. A run names one model, and an answer from another is
     #: not a measurement of it (PHX-1123).
     model: str | None = None
+    #: The question's reasoning type as the dataset labels it, None where it
+    #: labels none; the answers are read by it (PHX-1127).
+    question_type: str | None = None
 
 
 def build_context(passages: list[QAPassage], indices: list[int], *, top_k: int) -> str:
@@ -124,6 +128,8 @@ async def _ask(
                     prompt, system=system, max_output_tokens=48, temperature=0.0
                 )
                 return (getattr(raw, "text", None) or str(raw)).strip(), answered_by(raw, llm)
+            except RunMustStop:
+                raise  # the run cannot pay for the next call: no answer, no retry (PHX-1124)
             except Exception:  # noqa: BLE001 - a transient provider error is not a result
                 if attempt == 2:
                     return "", None
@@ -183,6 +189,7 @@ async def answer_dataset(
                 gold=question.answer,
                 answer="",
                 gold_in_context=in_context,
+                question_type=question.question_type,
             )
             jobs.append((result, _ask(llm, system, prompt, semaphore), question.acceptable))
 
