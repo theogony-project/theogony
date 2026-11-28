@@ -1,7 +1,7 @@
 id: PHX-1131
 category: evaluation
 priority: high
-status: in_progress
+status: done
 generation_target: MESH — answer instrument (the passages baseline on equal terms)
 title: "The README's strongest answer figure pairs an arm that reads three times the text, and alone had the yes/no sentence, with five passages"
 filed_by: Claude Code (2026-11-28)
@@ -58,6 +58,26 @@ acceptance: >
   figure, and the README and llms.txt sentences that quote PHX-1114's
   figure corrected by the consequences written above. A null or a
   contradiction, recorded, closes it. Costs under 2 USD.
+resolution: >
+  Done 2026-11-28 (docs/etappes/fair_passages_and_prior.md). The description
+  above stands as written; it was committed with the budget (2fdedb3) before
+  any of the new arms answered. One sitting, eleven arms, 11,000 answers from
+  deepseek-chat (served by deepseek-flash), none failed, 1.56 USD. The anchors
+  came back within a point of October's; the leads over five passages without
+  the sentence were 8.0 and 8.5 (October 6.8 and 8.9).
+  (1) Contradicted. constellation_sources_yn against passages_yn: 53.4% against
+  50.1%, 157 / 124, p = 0.056.
+  (2) Contradicted. constellation_sources against passages_long: +5.2,
+  177 / 125, p = 0.003 (met); constellation_sources_yn against
+  passages_long_yn: +0.7, 146 / 139, p = 0.72 (not).
+  (3) Contradicted. Where both constellation_sources and passages_long hold the
+  gold (519), 78 / 35, p = 6e-5. Read after the fact, with the sentence on both
+  sides the same cell is 57 / 42 (p = 0.16).
+  By the consequences above, README.md, llms.txt and AGENTS.md no longer quote
+  "8.9 with the sentence" and set the equal-length figures beside the 6.8;
+  yes_no_and_sources.md carries a dated note. Not foreseen: the sentence lifts
+  five passages 5.2 points (69 / 17), half of the wins on "which film has the
+  director who ..." questions.
 relates_to:
   - PHX-1113   # the yes/no sentence
   - PHX-1114   # the sources arm and the figure

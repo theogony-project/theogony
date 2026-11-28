@@ -54,6 +54,16 @@ acceptance: >
   and the sentences that quote the fall corrected by the consequences
   written above. A null or a contradiction, recorded, closes it. Costs
   under 2 USD for both corpora.
+remaining: >
+  The HotpotQA sitting, queued behind PHX-1133's replay and sharing its
+  sitting. Measured on 2Wiki 2026-11-28 (docs/etappes/fair_passages_and_prior.md),
+  on the 521 questions that do not name their answer: (1) met for both arms --
+  constellation_typed_prior against constellation_typed 15 / 1 where the
+  material misses, constellation_sources_yn_prior 9 / 0; (2) undecided for
+  both (13 / 12 and 11 / 9 against closed_book, under fifty discordant pairs);
+  (3) undecided for both (18 / 5 and 10 / 8). Because (3) is undecided on 2Wiki,
+  the condition for calling the fall the prompt's -- (1) and (3) met on both
+  corpora -- cannot be met; the HotpotQA sitting still reads all six cells there.
 relates_to:
   - PHX-1127   # the fall on 2Wiki
   - PHX-1128   # the fall on HotpotQA
