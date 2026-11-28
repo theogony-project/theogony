@@ -20,21 +20,24 @@
 > gains; it takes 129 of PHX-1118's 381 losses away and makes 60 of its own.
 > What a name test cannot reach is left: the right node's drift was possible in
 > 184 of the 312, and 42 went to *Paris* the Trojan prince, whose name a mention
-> of the city bears. In one answer sitting on all four builds, both guards
-> together keep the whole answer gain: the typed Constellation goes from 47.1%
-> without accrual to 53.3% (94 better, 32 worse, p = 3 × 10⁻⁸), against 52.6%
-> for PHX-1118's unguarded arm (named-kept against it 44 / 37, p = 0.51);
-> entity answers 48.3% → 54.4%, dates 13.0% → 24.1%. *Limits.* One
+> of the city bears. In one answer sitting on all four builds, with both
+> guards the typed Constellation goes from 47.1% without accrual to 53.3%
+> (94 better, 32 worse, p = 3 × 10⁻⁸), a gain not told apart from the
+> unguarded arm's in the same sitting (52.6%; named-kept against it 44 / 37,
+> p = 0.51); entity answers 48.3% → 54.4% (77 / 26). The guarded material
+> holds the answer somewhat less often than the unguarded (64.8% against
+> 66.8%, 6 / 26). *Limits.* One
 > reading model and one answering model; the audit judges where mentions sit,
 > not what accrued, and the first guard still accrues a homonym's text under the
 > name they share; the name test is exact, so a mention under a variant name
 > (*Louis XV of France* for *Louis XV*) adds nothing to its node; with the
 > identity vector kept, the description a reader sees and the vector the linker
 > matches are two different texts; one answer sitting. *Decision.* PHX-1121 is
-> met by both guards together: an answer gain over the build without accrual
-> at p < 0.05, and no mention lost. They are the guards PHX-1119 would make the
-> default; PHX-1133 first measures them on HotpotQA, where a reading of 2Wiki
-> has failed to carry over before.
+> met by each guarded arm — an answer gain over the build without accrual at
+> p < 0.05 and fewer mentions lost than PHX-1118's arm — and by both guards
+> together with no mention lost. We recommend the pair for PHX-1119's default;
+> PHX-1133 first measures it on HotpotQA, where a reading of 2Wiki has failed
+> to carry over before.
 
 **Status:** 2026-11-08, the identity half measured; 2026-11-28, the answer
 sitting. PHX-1121 done.
@@ -200,8 +203,8 @@ under deepseek-chat's name; they were discarded before any pairing (PHX-1123).
 The sitting was made again on 2026-11-28: PHX-1118's five arms on the four
 builds, and on PHX-1122's two in the same sitting, from a snapshot of `main` at
 `ddee0d3`, deepseek-chat named (served by deepseek-flash), no fallback, behind
-the spend limit; 5,000 answers per build, none failed, 1.15 to 1.41 USD per
-build. While the second build was being answered the laptop went onto battery
+the spend limit; 5,000 answers per build, none failed, 1.01 to 1.41 USD per
+build (1.15 to 1.41 for these four). While the second build was being answered the laptop went onto battery
 and the run was stopped for 36 minutes; its answers are complete.
 
 | exact match (ceiling) | off | on (PHX-1118) | named | named-kept |
@@ -224,17 +227,24 @@ Paired against off, question for question:
 
 PHX-1118's own result comes back in this sitting: +5.5 on the typed
 Constellation (100 / 45; in October +4.9, 104 / 55). The passages arm reads
-identical prompts in all four builds, so its 46 to 55 changed answers per
-build are the sitting's own noise, with no direction. The three accrual
+identical prompts in all four builds, so its 46 to 55 answers per build whose
+exact match changed (the text of 121 to 138 changed) are the sitting's own
+noise, with no direction. The three accrual
 builds are not told apart by their answers: named-kept against on 44 / 37
 (p = 0.51), against named 31 / 26 on the typed Constellation; on the sources
-arm with the sentence 42 / 44 and 29 / 32. Where the gain lies, for the typed
+arm with the sentence 42 / 44 and 29 / 32. Their material is: the guarded
+builds hold the answer on fewer questions than the unguarded, the typed
+Constellation 64.8% (named-kept) and 64.3% (named) against 66.8% (6 / 26,
+p = 5 × 10⁻⁴; 2 / 27), the sources arm 70.0% and 69.9% against 71.5%
+(3 / 18, 2 / 18); the date ceiling PHX-1118 raised from 14.8% to 31.5% stands
+at 25.9% with the guards. Our reading, not tested: that is the text the first
+guard declines. Where the gain lies, for the typed
 Constellation, off against named-kept:
 
 | | n | EM off → named-kept | ceiling off → named-kept (on) | better / worse |
 |---|---:|---|---|---|
 | entity | 836 | 48.3 → 54.4 | 71.7 → 75.4 (77.0) | 77 / 26 (5 × 10⁻⁷) |
-| date | 54 | 13.0 → 24.1 | 14.8 → 25.9 (31.5) | 7 / 1 (0.07) |
+| date | 54 | 13.0 → 24.1 | 14.8 → 25.9 (31.5) | 7 / 1 (0.07; 24.1 unguarded too) |
 | yes/no | 110 | 54.5 → 59.1 | — | 10 / 5 (0.30) |
 
 On the pools of PHX-1127 the typed Constellation gains on both: 51 / 12 on the
@@ -247,9 +257,10 @@ On the pools of PHX-1127 the typed Constellation gains on both: 51 / 12 on the
   (p = 3 × 10⁻⁸).
 - *And loses fewer mentions than PHX-1118's arm, counted the same way* (381
   where the judges agree). Met by both: named 312, named-kept 0.
-- The guard to carry forward is named-kept: the same gain as PHX-1118's arm
-  within the sitting's noise, with every link decision the build without
-  accrual made.
+- Our recommendation, not part of the acceptance: carry named-kept forward. Its
+  answers are not told apart from PHX-1118's arm's, every link decision is the
+  one the build without accrual made, and its material holds the answer on 20
+  fewer of the 1,000 questions (6 / 26).
 
 ## What this does not show
 
