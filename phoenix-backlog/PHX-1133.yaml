@@ -68,9 +68,11 @@ resolution: >
   whose material is the same on both builds, 12 / 17. Dates 27.2% -> 39.2%
   (19 / 4). The gain is on the 811 bridge questions (56 / 16); on the 189
   comparisons 12 / 10.
-  By the consequence above, PHX-1119's default stands on two corpora. Not
-  measured here: the unguarded accrual on HotpotQA, what the name guard
-  withholds, and how much of the gain is longer material.
+  By the consequence above, PHX-1119's default stands on two corpora. The
+  material is longer with accrual: the typed Constellation's prompt 9,565
+  characters on average against 5,444 (+76%), counted afterwards with no call
+  made. Not measured here: the unguarded accrual on HotpotQA, what the name
+  guard withholds, and how much of the gain the length buys.
 relates_to:
   - PHX-1118   # the accrual, measured on 2Wiki
   - PHX-1121   # the guards the build uses

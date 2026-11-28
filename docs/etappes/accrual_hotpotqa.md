@@ -26,8 +26,10 @@
 > 24.8% → 37.6%; in questions most of it is on entity answers (43 / 19).
 > Five passages, whose material accrual does not touch, answer 12 better and
 > 17 worse in the second run of the evening. *Limits.* One reading model, one
-> answering model, one sitting; the material is longer with accrual
-> (SIZES); five passages still lead every Constellation arm on HotpotQA
+> answering model, one sitting; the material is longer with accrual — the
+> typed Constellation's prompt 9,565 characters on average against 5,444
+> (+76%), the sources arm's 12,911 against 8,794 (+47%) — and how much of the
+> gain the length buys is not separated; five passages still lead every Constellation arm on HotpotQA
 > (54.6% against 50.2% on the accrual build, 136 / 92); the unguarded accrual was not built on this corpus,
 > and what the name guard withholds was not judged. *Decision.* By the
 > consequence written first, PHX-1119's default stands on two corpora.
@@ -74,6 +76,8 @@ script: `data/run_reports/phx1133/`.
 | description length, median / mean characters | 85 / 90.8 | 92 / 108.3 |
 | descriptions of 200 to 500 characters | 445 | 3,382 |
 | typed relations | 81,029 | 81,029 |
+| typed Constellation's prompt, mean characters (1,000 questions) | 5,444 | 9,565 |
+| the sources arm's prompt, mean characters | 8,794 | 12,911 |
 
 The replay read the same 9,804 readings and found the same seven empty. On
 2Wiki (PHX-1121: 4,145 nodes, 6,986 revisions, all 43,118 link decisions
@@ -169,9 +173,15 @@ and not told apart from chance; here the rise is clear.
 - **One sitting, one reading, one answering model.** The readings are the
   ones cached on 2026-08-15, replayed; the answers deepseek-chat's (served by
   deepseek-flash) of one evening.
-- **Longer material.** SIZES. The ceiling moved with the length, and the gain
-  where both materials hold the answer (33 / 12) is the part a longer text
-  could also explain; the two are not separated here.
+- **Longer material.** Counted afterwards with no call made
+  (`--sizes-only`, `data/run_reports/phx1133/sizes_*.json`, which reproduce
+  the run's ceilings): the typed Constellation's prompt is 5,444 characters on
+  average without accrual and 9,565 with it (+76%), the sources arm's 8,794
+  and 12,911 (+47%); five passages read 2,742 on both. The ceiling moved with
+  the length, and the gain where both materials hold the answer (33 / 12) is
+  the part a longer text could also explain; the two are not separated here.
+  On the accrual build the typed Constellation reads 3.5 times what five
+  passages read and still answers less (48.2% against 54.6%).
 - **Five passages still lead.** On the accrual build the passages arm answers
   54.6% against the sources arm's 50.2%, 136 / 92 paired (p = 0.004), and
   against the typed Constellation's 48.2%, 155 / 91 (p = 5 × 10⁻⁵); without
