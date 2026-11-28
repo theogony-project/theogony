@@ -49,6 +49,10 @@ acceptance: >
   an etappe that marks each expectation met or contradicted by its stated
   figure. A null or a contradiction, recorded, closes it. Costs under 1 USD;
   no key for the build.
+remaining: >
+  All of it but the expectations: the replay (running since
+  2026-11-28T14:47Z), the identity checks against data/mesh-hotpotqa, the
+  sitting shared with PHX-1132's HotpotQA run, and the etappe.
 relates_to:
   - PHX-1118   # the accrual, measured on 2Wiki
   - PHX-1121   # the guards the build uses

@@ -1,7 +1,7 @@
 id: PHX-1121
 category: substrate-identity
 priority: high
-status: in_progress
+status: done
 generation_target: MESH — Kadmos v2 write path (description accrual, PHX-1118)
 title: "A mention adds to a node's description only when it calls the node by its name"
 filed_by: Claude Code (2026-11-07, from the PHX-1120 audit)
@@ -41,16 +41,20 @@ acceptance: >
   deepseek-chat judges, its losses (352); moves to another node of the same
   name are counted for each arm by matching nodes on the link decision that
   minted them. A null result, recorded, closes it too.
-remaining: >
-  The answer sitting: the five answer arms on off, PHX-1118's accrual and the
-  two guarded builds, deepseek-chat, one sitting, paired. It ran on 2026-11-08
-  into an exhausted DeepSeek balance; the default fallback answered part of
-  its calls with another model, and the runs were discarded (PHX-1123). The
-  identity half is measured (docs/etappes/accrual_guards.md): with both guards
-  every link decision is the one the build without accrual made, while 4,145
+resolution: >
+  Done 2026-11-28 (docs/etappes/accrual_guards.md). The identity half was
+  measured on 2026-11-08: with both guards every one of the 43,118 link
+  decisions is the one the build without accrual made, while 4,145
   descriptions accrue; with the first guard alone 312 losses against 118
-  gains where the judges agree, against PHX-1118's 381 and 135 counted the
-  same way.
+  gains where the judges agree, against PHX-1118's 381 and 135. The answer
+  sitting of 2026-11-08 was discarded (PHX-1123) and made again on
+  2026-11-28: the five arms on the four builds, deepseek-chat named, no
+  fallback, 5,000 answers per build, none failed. The typed Constellation:
+  off 47.1%, PHX-1118's arm 52.6% (100 / 45, p = 6e-6), guard 1 52.8%
+  (96 / 39, p = 1e-6), both guards 53.3% (94 / 32, p = 3e-8); both guards
+  against PHX-1118's arm 44 / 37 (p = 0.51). Both guarded arms meet the
+  acceptance; both guards together do so with no mention lost. PHX-1119
+  carries them forward once PHX-1133 has measured them on HotpotQA.
 relates_to:
   - PHX-1118   # the accrual this guards
   - PHX-1120   # the audit that found the need
