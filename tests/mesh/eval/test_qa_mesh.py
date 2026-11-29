@@ -224,6 +224,7 @@ def test_the_four_arms_are_built_on_one_question_and_scored_alike(tmp_path) -> N
             arms=ALL_ARMS,
             top_k=10,
             passage_k=2,
+            long_passage_k=3,
             concurrency=2,
         )
     )
@@ -250,6 +251,90 @@ def test_the_four_arms_are_built_on_one_question_and_scored_alike(tmp_path) -> N
     summary = summarise_qa_answers(results)
     assert set(summary) == set(ALL_ARMS)
     assert summary["closed_book"]["exact_match"] == 0.5
+
+
+def test_the_prompt_variants_leave_the_measured_arms_as_they_were() -> None:
+    """PHX-1131 / PHX-1132 add arms by suffix; the arms already measured must
+    keep their system prompts byte for byte, or the old runs stop being the
+    baseline of the new ones."""
+    from theogony.mesh.eval.qa_mesh import FAIRNESS_ARMS, PRIOR_ARMS, base_arm, system_prompt
+
+    ask = (
+        "Reply with the shortest span that answers it — a name, a date, a phrase — "
+        "and nothing else. No sentence, no explanation."
+    )
+    material = f"Answer the question using ONLY the material given. {ask}"
+    yes_no = (
+        "If the question is a yes/no question — it begins with Are, Is, Do, Does, Did, "
+        "Was, Were or Has — answer yes or no."
+    )
+    assert system_prompt("closed_book") == f"Answer the question from your own knowledge. {ask}"
+    for arm in ("passages", "vector_only", "constellation_typed", "constellation_sources"):
+        assert system_prompt(arm) == material, arm
+    for arm in ("constellation_typed_yn", "constellation_sources_yn"):
+        assert system_prompt(arm) == f"{material} {yes_no}", arm
+
+    assert system_prompt("passages_yn") == system_prompt("constellation_sources_yn")
+    assert system_prompt("passages_long") == material
+    for arm in PRIOR_ARMS:
+        prompt = system_prompt(arm)
+        assert "ONLY" not in prompt and "from your own knowledge" in prompt, arm
+        assert prompt.endswith(yes_no) == ("_yn" in arm), arm
+    assert set(FAIRNESS_ARMS + PRIOR_ARMS) <= set(ALL_ARMS)
+    assert base_arm("constellation_sources_yn_prior") == "constellation_sources"
+    assert base_arm("passages_long_yn") == "passages_long"
+
+
+def test_the_long_passages_arm_reads_its_own_budget(tmp_path) -> None:
+    """PHX-1131: `passages_long` reads `long_passage_k` passages beside a
+    `passages` arm at `passage_k`, in one run, and refuses to guess a budget."""
+    from theogony.mesh.eval.qa_mesh import (
+        matched_passage_k,
+        passage_length_curve,
+        prompt_sizes,
+    )
+
+    runtime, _ = _ingest(tmp_path)
+    q = QAQuestion(
+        qid="q1",
+        question="Who was the father of Marie of Hanover?",
+        answer="George V of Hanover",
+        gold_idxs={0},
+    )
+    vectors = unit_rows(np.asarray([_embed(paragraph_of(p)) for p in PASSAGES], dtype=np.float32))
+    with pytest.raises(ValueError, match="long_passage_k"):
+        build_qa_jobs(runtime, _embed, [q], PASSAGES, vectors, arms=("passages_long",))
+    jobs = build_qa_jobs(
+        runtime,
+        _embed,
+        [q],
+        PASSAGES,
+        vectors,
+        arms=("passages", "passages_long", "passages_long_yn", "passages_prior"),
+        passage_k=1,
+        long_passage_k=3,
+    )
+    by_arm = {j.result.arm: j for j in jobs}
+    assert "[1] " in by_arm["passages"].prompt and "[2] " not in by_arm["passages"].prompt
+    assert "[3] " in by_arm["passages_long"].prompt
+    assert by_arm["passages_long_yn"].prompt == by_arm["passages_long"].prompt
+    assert by_arm["passages_prior"].prompt == by_arm["passages"].prompt, "only the system differs"
+    assert by_arm["passages_long"].result.gold_in_context, "all three passages: George is named"
+
+    sizes = prompt_sizes(jobs)
+    assert sizes["passages_long"]["mean_chars"] > sizes["passages"]["mean_chars"]
+    assert sizes["passages_long"]["questions"] == 1.0
+    curve = passage_length_curve(vectors, [_embed(q.question)], [q], PASSAGES, max_k=3)
+    assert [int(r["k"]) for r in curve] == [1, 2, 3]
+    assert curve[0]["mean_chars"] == pytest.approx(sizes["passages"]["mean_chars"])
+    assert curve[2]["mean_chars"] == pytest.approx(sizes["passages_long"]["mean_chars"])
+    assert matched_passage_k(curve, curve[1]["mean_chars"]) == 2, "the smallest budget that reaches"
+    assert matched_passage_k(curve, curve[1]["mean_chars"] + 1) == 3
+    assert matched_passage_k(curve, 10**9) is None, "a budget that reads less is not a match"
+    with pytest.raises(ValueError, match="long_passage_k >= 1"):
+        build_qa_jobs(
+            runtime, _embed, [q], PASSAGES, vectors, arms=("passages_long",), long_passage_k=0
+        )
 
 
 def test_gold_in_context_is_a_token_match_not_a_substring(tmp_path) -> None:

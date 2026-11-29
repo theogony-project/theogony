@@ -25,6 +25,16 @@
 > *Decision.* Both tickets closed; `constellation_sources_yn` is the strongest
 > arm measured on this benchmark, and the README says so with the limits.
 
+*Read on equal terms 2026-11-28 (PHX-1131,
+[`fair_passages_and_prior.md`](fair_passages_and_prior.md)):* the lead over
+passages does not survive equal terms. In one sitting on the same mesh and
+questions, with the passages given the yes/no sentence too, the sources arm
+leads five passages by 3.3 points (157 / 124, p = 0.056); against fifteen
+passages, which read as much text as the arm, by 5.2 without the sentence
+(177 / 125, p = 0.003) and by 0.7 with it on both sides (146 / 139, p = 0.72).
+The sentence lifts five passages 5.2 points, not only on yes/no questions. The
+anchors of this page came back within a point.
+
 **Status:** 2026-10-19, measured twice; both tickets closed.
 **Instrument:** `scripts/mesh_qa_constellation.py` with the arms below on
 `data/mesh-2wiki` (the mesh of PHX-1110: 6,119 passages replayed from cached
