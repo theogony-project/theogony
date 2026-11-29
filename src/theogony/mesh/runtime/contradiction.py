@@ -69,6 +69,7 @@ from typing import Any, Protocol
 
 from ulid import ULID
 
+from theogony.agents.spend import RunMustStop
 from theogony.mesh import frames
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.schemas import ChunkNode, ConsolidatedNode, Edge
@@ -392,6 +393,9 @@ class LLMContradictionAdjudicator:
                 temperature=0.0,
             )
             text = (getattr(result, "text", None) or str(result)).strip()
+        except RunMustStop:
+            # The run cannot pay for the next call: a stop, not a verdict (PHX-1126).
+            raise
         except Exception as exc:  # noqa: BLE001
             return ContradictionVerdict(candidate, "UNCERTAIN", f"adjudicator failed: {exc}")
         head = text.split(maxsplit=1)

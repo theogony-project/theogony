@@ -19,37 +19,35 @@ Blind, controlled protocol (the control is what makes it honest):
     agreeableness bias. Mean target degree per group is reported so hub-inflation
     is visible rather than hidden.
 
-Uses Claude via the Anthropic SDK (key from env). Model is auto-discovered so a
-drifted model name does not break the run.
+The judge is the model the settings name and only that one
+(THEOGONY_LLM__PROVIDER / THEOGONY_LLM__MODEL_ID), behind `--spend-limit-usd`
+(default THEOGONY_LLM__SPEND_LIMIT_USD or 5 USD), with a preflight before the
+first call and a stop that ends the run with its reason (PHX-1126). Until
+PHX-1126 it called Claude through the Anthropic SDK with an auto-discovered
+model, no limit and no preflight; `build_named_llm` refuses a provider that
+cannot price a call's worst case, which today leaves DeepSeek, so a run with
+another judge than the earlier ones' is a different instrument and says so in
+its report's `model`.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
-import os
 import random
 import time
 from pathlib import Path
+from typing import Any
 
 import torch
 from ulid import ULID
 
+from theogony.agents.factory import build_named_llm
+from theogony.agents.spend import RunMustStop, run_paid
+from theogony.config.settings import Settings
 from theogony.mesh.eval.link_prediction import build_adjacency, propagate
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
-
-
-def _pick_model(client, preferred: str | None) -> str:
-    if preferred:
-        return preferred
-    models = [m.id for m in client.models.list(limit=100).data]
-    for want in ("sonnet", "opus", "haiku"):
-        for mid in models:
-            if want in mid.lower():
-                return mid
-    if not models:
-        raise SystemExit("no Anthropic models available to this key")
-    return models[0]
 
 
 def _judge_prompt(label_a: str, qid_a: str, label_b: str, qid_b: str) -> str:
@@ -66,13 +64,16 @@ def _judge_prompt(label_a: str, qid_a: str, label_b: str, qid_b: str) -> str:
     )
 
 
-def _judge(client, model: str, label_a, qid_a, label_b, qid_b) -> dict:
-    msg = client.messages.create(
-        model=model,
-        max_tokens=200,
-        messages=[{"role": "user", "content": _judge_prompt(label_a, qid_a, label_b, qid_b)}],
-    )
-    text = "".join(block.text for block in msg.content if block.type == "text").strip()
+async def _judge(llm: Any, label_a: str, qid_a: str, label_b: str, qid_b: str) -> dict:
+    try:
+        raw = await llm.complete(
+            _judge_prompt(label_a, qid_a, label_b, qid_b), max_output_tokens=200, temperature=0.0
+        )
+    except RunMustStop:
+        raise  # the run cannot pay for the next call: a stop, not a verdict
+    except Exception as exc:  # noqa: BLE001 - a provider error is not a judgment
+        return {"related": None, "confidence": None, "relation": None, "reason": f"error: {exc}"}
+    text = (getattr(raw, "text", None) or str(raw)).strip()
     if text.startswith("```"):
         text = text.strip("`").split("\n", 1)[-1].rsplit("```", 1)[0]
     try:
@@ -93,16 +94,20 @@ def main() -> None:
     )
     parser.add_argument("--hops", type=int, default=3)
     parser.add_argument("--damping", type=float, default=0.5)
-    parser.add_argument(
-        "--model", type=str, default=None, help="Override; else auto-discover a Claude model."
-    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--workers", type=int, default=5, help="Concurrent judge API calls.")
     parser.add_argument("--report-dir", type=Path, default=Path("data/run_reports/mesh_eval"))
+    parser.add_argument(
+        "--spend-limit-usd",
+        type=float,
+        default=None,
+        help="the most this run may spend; default THEOGONY_LLM__SPEND_LIMIT_USD or 5 (PHX-1124)",
+    )
     args = parser.parse_args()
-
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise SystemExit("ANTHROPIC_API_KEY not set")
+    settings = Settings()
+    # Built before the substrate is read, so a provider the limit cannot bound is
+    # refused before any work (PHX-1124).
+    llm = build_named_llm(settings, spend_limit_usd=args.spend_limit_usd)
 
     rng = random.Random(args.seed)
     rt = MeshRuntime.open(args.root.resolve())
@@ -170,19 +175,17 @@ def main() -> None:
     tagged = [("emergent", p) for p in emergent] + [("control", p) for p in control]
     rng.shuffle(tagged)
 
-    import anthropic
-
-    client = anthropic.Anthropic()
-    model = _pick_model(client, args.model)
+    model = llm.model_id
     print(f"workspace: {args.root}  nodes: {n}  model: {model}")
     print(f"judging {len(emergent)} emergent + {len(control)} control pairs (blind)...")
 
-    from concurrent.futures import ThreadPoolExecutor
+    semaphore = asyncio.Semaphore(max(1, args.workers))
 
-    def _one(item: tuple[str, tuple[int, int, float]]) -> dict:
+    async def _one(item: tuple[str, tuple[int, int, float]]) -> dict:
         group, (a, b, score) = item
         ida, idb = index_to_id[a], index_to_id[b]
-        verdict = _judge(client, model, label[ida], qid[ida], label[idb], qid[idb])
+        async with semaphore:
+            verdict = await _judge(llm, label[ida], qid[ida], label[idb], qid[idb])
         return {
             "group": group,
             "a": label[ida],
@@ -197,9 +200,12 @@ def main() -> None:
             "reason": verdict.get("reason"),
         }
 
+    async def _all() -> list[dict]:
+        return list(await asyncio.gather(*(_one(item) for item in tagged)))
+
     t0 = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(_one, tagged))
+    # A stop ends the run with its reason instead of judging on (PHX-1124).
+    results = run_paid(llm, _all)
     print(f"  judged {len(results)} pairs in {time.perf_counter() - t0:.0f}s")
 
     def _rate(group: str) -> tuple[float, float, float]:
@@ -236,6 +242,8 @@ def main() -> None:
         "run_id": str(ULID()),
         "workspace": str(args.root),
         "model": model,
+        "spent_usd": round(llm.spent_usd, 4),
+        "spend_limit_usd": llm.limit_usd,
         "n_emergent": len(emergent),
         "n_control": len(control),
         "emergent_yes_rate": e_rate,

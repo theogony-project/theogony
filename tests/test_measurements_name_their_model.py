@@ -21,7 +21,36 @@ MEASUREMENTS = (
     "scripts/mesh_mention_audit.py",
     "scripts/mesh_qa_kadmos.py",
     "scripts/record_demo_readings.py",
+    # PHX-1126
+    "scripts/mesh_contradictions.py",
+    "scripts/mesh_consolidate.py",
+    "scripts/mesh_emergent_judge.py",
 )
+
+# What a script that calls a paid model contains: the project's provider
+# builders, or an SDK client of its own.
+_PAID_CALL_MARKERS = (
+    "build_llm_from_settings(",
+    "build_named_llm(",
+    "anthropic.Anthropic(",
+    "AsyncAnthropic(",
+    "OpenAI(",
+    "AsyncOpenAI(",
+)
+
+
+def test_every_script_that_calls_a_paid_model_is_listed() -> None:
+    """PHX-1126: the list above is checked against the scripts, so a new paid
+    script cannot be left out of it by hand."""
+    paid = {
+        f"scripts/{path.name}"
+        for path in sorted((ROOT / "scripts").glob("*.py"))
+        if any(marker in path.read_text(encoding="utf-8") for marker in _PAID_CALL_MARKERS)
+    }
+    assert paid == set(MEASUREMENTS), {
+        "calls a paid model, not listed": sorted(paid - set(MEASUREMENTS)),
+        "listed, calls none": sorted(set(MEASUREMENTS) - paid),
+    }
 
 
 @pytest.mark.parametrize("path", MEASUREMENTS)

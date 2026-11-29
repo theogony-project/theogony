@@ -449,3 +449,25 @@ def test_the_action_name_is_stable() -> None:
     """Audit rows are read by ticket and by `mesh status`; renaming the action
     orphans every row already written."""
     assert CONTRADICTION_ACTION == "mesh_contradiction_pass"
+
+
+@pytest.mark.asyncio
+async def test_a_stop_is_not_a_verdict() -> None:
+    """PHX-1126: a run that cannot pay for the next call stops; it does not
+    record the remaining candidates as uncertain and judge on."""
+    from theogony.agents.spend import SpendLimitReached
+
+    candidate = ContradictionCandidate(
+        shared_id="s",
+        shared_name="Fates",
+        descriptor="bore",
+        left_id="l",
+        left_name="Night",
+        right_id="r",
+        right_name="Themis",
+        axis="target",
+        left_chunks=("p1",),
+        right_chunks=("p2",),
+    )
+    with pytest.raises(SpendLimitReached):
+        await LLMContradictionAdjudicator(_StubLLM(SpendLimitReached("limit"))).judge(candidate)
