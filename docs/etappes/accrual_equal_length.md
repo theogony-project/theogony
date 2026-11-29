@@ -35,6 +35,9 @@
 **Status:** 2026-11-29. Expectations committed (35715ea) before any count;
 lengths counted 03:05–03:29 UTC; the sitting 03:29–04:34 UTC, on battery.
 PHX-1134 done.
+**Since:** 2026-11-29, PHX-1135 ran the same two-by-two on 2Wiki: (1) and (3)
+contradicted, (2) met. The content's lead points the same way there and is
+not told apart from chance ([`accrual_equal_length_2wiki.md`](accrual_equal_length_2wiki.md)).
 **Instrument:** `scripts/mesh_qa_constellation.py` at `64c2295` (snapshot:
 `data/run_reports/phx1134/code-64c2295`). Its new arm
 `constellation_typed_matched` holds the typed Constellation to a length given

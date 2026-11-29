@@ -1,7 +1,7 @@
 id: PHX-1135
 category: evaluation
 priority: high
-status: in_progress
+status: done
 generation_target: MESH — answer benchmark (accrual's gain at equal material length, second corpus)
 title: "Accrual's gain at equal material length has been measured on HotpotQA only"
 filed_by: Claude Code (2026-11-29)
@@ -45,20 +45,39 @@ description: >
   without accrual, given as much text in more entities, answers as well, with
   the figure; PHX-1119 gets a dated line that the equal-length evidence then
   rests on HotpotQA alone, and whether that suffices is for human review.
-remaining: >
-  Everything after the expectations: the lengths (no call), the sitting, the
-  verdicts, the etappe and the corrections they call for.
 acceptance: >
   The lengths of both builds, the sitting above, and an etappe that marks each
   expectation met, contradicted or undecided by its stated figure, with the
   documents corrected by the consequences above. A null or a contradiction,
   recorded, closes it. About 4,000 calls, roughly 0.5 USD.
+resolution: >
+  Done 2026-11-29 (docs/etappes/accrual_equal_length_2wiki.md). The description
+  above stands as written; it was committed (0fab291) before any 2Wiki length,
+  ceiling or answer was counted. Lengths 05:47-06:00 UTC; the run on off
+  06:00-06:29; the run on kept stopped at its preflight call (DNS failure, no
+  call made, nothing spent) and was started again, 06:30-06:46. 4,000 answers
+  by deepseek-chat, none empty, 0.40 USD. The matched arms met their targets
+  (mean gaps 26 and 58 characters; 2 questions more than 10% short).
+  Arms: A0 48.9% (5,020 characters of material), B0 51.1% (8,044, 83.4
+  entities), B1 50.8% (5,021, 30.7 entities), A1 53.0% (8,044).
+  (1) Contradicted. A1 vs B0 80 / 61, p = 0.13.
+  (2) Met. B1 vs A0 84 / 65, 149 discordant pairs, p = 0.14: not behind, not
+  shown ahead.
+  (3) Contradicted. A1 holds the gold on 648 questions, B0 on 654 (33 / 39).
+  The length bought 2.2 of the sitting's 4.1 points on either build (47 / 25,
+  50 / 28); the content's 1.9 is significant on neither path. The material is
+  60% longer with accrual. Run to run against PHX-1121's sitting: A1 19 / 22,
+  A0 27 / 9 (p = 0.004) on the same ceilings. By the consequence for (1)
+  contradicted, the sentences that quote the 2Wiki accrual gain now add that
+  it is not told apart at equal length, and PHX-1119 has a dated line that the
+  equal-length evidence rests on HotpotQA alone, for human review.
 relates_to:
   - PHX-1134   # the same measurement on HotpotQA
   - PHX-1121   # the 2Wiki builds and their sitting
   - PHX-1118   # the 2Wiki accrual gain whose length was not counted
   - PHX-1119   # the default this is evidence for or against
 linked_docs:
+  - docs/etappes/accrual_equal_length_2wiki.md
   - docs/etappes/accrual_equal_length.md
   - docs/etappes/accrual_guards.md
   - docs/etappes/description_accrual.md

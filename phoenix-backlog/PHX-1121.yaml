@@ -55,6 +55,11 @@ resolution: >
   against PHX-1118's arm 44 / 37 (p = 0.51). Both guarded arms meet the
   acceptance; both guards together do so with no mention lost. PHX-1119
   carries them forward once PHX-1133 has measured them on HotpotQA.
+  2026-11-29: PHX-1135 answered the two typed arms again (53.0% against 48.9%,
+  82 / 41; the arm without accrual 27 / 9 better than in this sitting, on the
+  same ceilings) and held them to equal length: the accrual build is then not
+  told apart from the build without accrual given as much text in more
+  entities (80 / 61, p = 0.13; docs/etappes/accrual_equal_length_2wiki.md).
 relates_to:
   - PHX-1118   # the accrual this guards
   - PHX-1120   # the audit that found the need

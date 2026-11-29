@@ -35,6 +35,13 @@ description: >
   as much text in more entities (67 / 43, p = 0.03); in that sitting the length
   bought 1.8 to 2.2 of the 4.2 points, depending on which build or length is
   held fixed (docs/etappes/accrual_equal_length.md).
+  2026-11-29: PHX-1135 -- on 2Wiki the same test is contradicted: at the
+  accrual material's length the accrual build is not told apart from the build
+  without accrual given as much text in more entities (53.0% against 51.1%,
+  80 / 61, p = 0.13); the length bought 2.2 of that sitting's 4.1 points. The
+  equal-length evidence for the default rests on HotpotQA alone (PHX-1134);
+  whether that suffices is for human review
+  (docs/etappes/accrual_equal_length_2wiki.md).
 acceptance: >
   After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards
   passed on both corpora): MeshParagraphReader, replay_text and
@@ -51,6 +58,7 @@ acceptance: >
   the reason.
 relates_to:
   - PHX-1134   # the gain at equal length
+  - PHX-1135   # the same on 2Wiki
   - PHX-1118   # the measurement this acts on
   - PHX-1120   # the audit that found the moves net worse
   - PHX-1121   # the guards this carries forward
@@ -61,6 +69,7 @@ linked_docs:
   - docs/etappes/accrual_guards.md
   - docs/etappes/accrual_hotpotqa.md
   - docs/etappes/accrual_equal_length.md
+  - docs/etappes/accrual_equal_length_2wiki.md
 linked_scripts:
   - src/theogony/mesh/ingestion/kadmos_v2.py
   - scripts/fresh_clone_probe.sh
