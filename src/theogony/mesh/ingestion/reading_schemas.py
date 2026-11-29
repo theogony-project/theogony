@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -139,7 +141,13 @@ _CONCEPT_ALIASES = {
     "category": "entity_type",
     "desc": "description",
     "summary": "description",
+    # DeepSeek returns a concept's Q-ID as `wikidata_id`, a bare string
+    # (PHX-1055); `_qid_list` makes it the list the schema takes.
+    "wikidata_id": "qids",
+    "wikidata": "qids",
+    "qid": "qids",
 }
+_QID = re.compile(r"Q[1-9][0-9]*")
 _RELATION_ALIASES = {
     "subject": "source",
     "from": "source",
@@ -166,6 +174,16 @@ _RELATION_FIELDS = {
 }
 
 
+def _qid_list(value: object) -> object:
+    """A Q-ID given as a bare string becomes a one-item list; a string that is
+    not a Q-ID ("unknown", "N/A", "") becomes none, so it cannot invalidate the
+    reading it came with. Lists pass through to the schema's own coercion."""
+    if isinstance(value, str):
+        qid = value.strip()
+        return [qid] if _QID.fullmatch(qid) else []
+    return value
+
+
 def _rename(row: dict[str, object], aliases: dict[str, str], keep: set[str]) -> dict[str, object]:
     out: dict[str, object] = {}
     for key, value in row.items():
@@ -190,6 +208,9 @@ def normalize_reading_payload(raw: dict[str, object]) -> dict[str, object]:
         for c in (concepts_in if isinstance(concepts_in, list) else [])
         if isinstance(c, dict)
     ]
+    for concept in concepts:
+        if "qids" in concept:
+            concept["qids"] = _qid_list(concept["qids"])
     relations = [
         _rename(r, _RELATION_ALIASES, _RELATION_FIELDS)
         for r in (relations_in if isinstance(relations_in, list) else [])
