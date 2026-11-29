@@ -176,3 +176,16 @@ def test_retrieve_vector_only_when_no_edges(mesh_runtime) -> None:
     assert any("vector-only" in gap for gap in c.gaps)
     assert result.seed_node_ids == []
     assert {node.name for node in c.nodes} <= {"Alpha", "Beta"}
+
+
+def test_the_propagator_is_kept_for_the_cached_csr_and_rebuilt_after_a_write(mesh_runtime) -> None:
+    """PHX-1137: one propagator per CSR, so its adjacencies and their transposes
+    survive across queries; a write hands out a new CSR and gets a new one."""
+    from theogony.mesh.retrieval.retrieve import _cached_propagator
+
+    _build_solar_system(mesh_runtime)
+    csr = mesh_runtime.rebuild_csr()
+    first = _cached_propagator(mesh_runtime, csr)
+    assert _cached_propagator(mesh_runtime, mesh_runtime.rebuild_csr()) is first
+    fresh = mesh_runtime.rebuild_csr(force=True)
+    assert fresh is not csr and _cached_propagator(mesh_runtime, fresh) is not first

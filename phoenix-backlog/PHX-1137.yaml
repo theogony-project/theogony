@@ -1,0 +1,40 @@
+id: PHX-1137
+category: substrate-runtime
+priority: medium
+status: done
+generation_target: src/theogony/mesh/retrieval/propagation.py, src/theogony/mesh/retrieval/retrieve.py
+title: "Every Spreading Activation step converted the transposed adjacency to CSR again"
+filed_by: Claude Code (2026-11-29)
+created_at: 2026-11-29
+description: >
+  A profile of eleven retrievals on data/mesh-hotpotqa (72,703 nodes,
+  1,259,326 edges) put 85% of a retrieval's 1.36 s in torch's sparse matrix
+  product: twelve PPR steps at 93 ms each. Propagator ran every step on
+  `adj_norm.t()`, a CSC view, and torch.sparse.mm converted the view to CSR on
+  every call; the product on the converted matrix takes 6.9 ms. retrieve()
+  also built a new Propagator, and with it the row-normalised adjacency, for
+  every query, although rebuild_csr hands out the same CSR until the graph
+  changes. The same shape as the per-item defects of AGENTS.md contract 7:
+  work that is the same for every call, redone per call.
+acceptance: >
+  The transposed adjacencies built once per Propagator as CSR, the Propagator
+  kept beside the cached CSR across queries and replaced with it, every
+  activation unchanged to the bit (a unit test against the CSC-view path, and
+  retrievals on the measured meshes compared against main), and the time per
+  retrieval measured before and after.
+resolution: >
+  Done 2026-11-29. Propagator builds adj_t and adj_norm_t once, as CSR, and
+  propagate / propagate_frames use them; retrieve() keeps one Propagator per
+  CSR on the runtime (runtime.propagator_cache), so a new CSR after a write,
+  or a frame-routed one, gets a new one. Against main, 150 retrievals on
+  data/mesh-hotpotqa and 150 on data/mesh-2wiki (the sampled questions, seed
+  0, top_k 50): every rendering and every node list with its activation
+  identical to the bit; time per retrieval 1.486 s -> 0.457 s on HotpotQA and
+  0.791 s -> 0.296 s on 2Wiki (data/run_reports/phx1137/). The conversion
+  is the one the product made itself on every call, which is why nothing
+  moves.
+relates_to:
+  - PHX-1041   # the CSR cache this propagator now sits beside
+linked_scripts:
+  - src/theogony/mesh/retrieval/propagation.py
+  - src/theogony/mesh/retrieval/retrieve.py

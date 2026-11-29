@@ -318,6 +318,21 @@ def _name_anchor_seeds(
 DEFAULT_TOP_K = DEFAULT_TOP_K
 
 
+def _cached_propagator(runtime: MeshRuntime, csr: EdgeCSR) -> Propagator:
+    """The runtime's propagator for ``csr``, built once per CSR (PHX-1137).
+
+    ``rebuild_csr`` hands out the same CSR object until the graph changes, so a
+    propagator kept beside it keeps its adjacencies and their transposes across
+    queries; a new CSR (after a write, or a frame-routed one) gets a new one.
+    """
+    cached = runtime.propagator_cache
+    if cached is not None and cached[0] is csr and isinstance(cached[1], Propagator):
+        return cached[1]
+    propagator = Propagator(csr)
+    runtime.propagator_cache = (csr, propagator)
+    return propagator
+
+
 def retrieve(
     runtime: MeshRuntime,
     query_vector: Sequence[float],
@@ -449,7 +464,7 @@ def retrieve(
         propagator = Propagator(active_csr)
 
     if propagator is None:
-        propagator = Propagator(active_csr)
+        propagator = _cached_propagator(runtime, active_csr)
 
     t2 = time.perf_counter()
     activation = propagator.propagate(
