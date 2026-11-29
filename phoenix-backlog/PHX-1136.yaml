@@ -1,7 +1,7 @@
 id: PHX-1136
 category: evaluation-integrity
 priority: medium
-status: open
+status: done
 generation_target: src/theogony/cli.py, src/theogony/api/app.py, src/theogony/cockpit/, src/theogony/curiosity/argus_wiring.py, src/theogony/mcp/server.py
 title: "The Gen-1 and interactive paths build the default provider with its fallback and no spend limit"
 filed_by: Claude Code (2026-11-29, from the PHX-1126 review)
@@ -29,6 +29,22 @@ acceptance: >
   why it does not (an interactive call, a user's own key and provider); the
   two corpus readers take the limit; a static test lists the src/ modules that
   build a provider, so a new one cannot be left out by hand.
+resolution: >
+  Done 2026-11-29. The two corpus readers, `theogony kadmos read` and `kadmos
+  crawl`, take --spend-limit-usd: with it the read uses build_named_llm (the
+  named provider, the preflight, the limit), and a provider whose worst case
+  cannot be priced is refused before any call; at the end the spend is
+  printed, and a read the limiter stopped exits 1 with the reason. The Gen-1
+  readers catch a provider's exception per section or article, so a stop may
+  not leave them; the limiter remembers it, every later call fails without
+  spending, and the read is reported as stopped (_end_corpus_run). Every other
+  build in src/ carries its reason at the call: the API, the cockpit, Argus,
+  synthesis in `theogony ask` and pantheon_ask, and mnemosyne conduct are
+  interactive or operator-started and make a handful of calls each; the Gen-1
+  `theogony ingest` points to `theogony mesh ingest --spend-limit-usd` for a
+  bounded read. tests/test_measurements_name_their_model.py lists every module
+  in src/ that builds a provider and fails on one it does not list or that
+  gives no reason at the call.
 relates_to:
   - PHX-1126   # the scripts this extends to src/
   - PHX-1124   # the limit

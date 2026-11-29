@@ -725,6 +725,10 @@ async def build_pipeline_from_settings(
     )
     await embedder.embed("warmup")
     # Read side: a missing key degrades the answer, it does not stop retrieval (PHX-1111).
+    # PHX-1136: the configured provider with its fallback and no spend limit. The ask path
+    # makes one synthesis call per question;
+    # a limit bounds a run, and needs a provider that can price a call's worst
+    # case, which the default (OpenAI) cannot.
     resolved_llm = llm if llm is not None else build_llm_or_offline(settings)[0]
     synthesizer = build_synthesizer(settings, resolved_llm, audit_log=audit_log)
     mnemosyne = build_mnemosyne_classifier(settings, resolved_llm)
