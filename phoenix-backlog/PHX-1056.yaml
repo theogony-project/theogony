@@ -60,6 +60,23 @@ remaining: >
   pins it. Still open: a k_seeds A/B on a second mesh kind (mesh-wiki-100k or
   the 2Wiki mesh; the 2Wiki answer arm ran only at k_seeds=1), and S/k
   reported as a quantity of its own.
+  2026-11-29, before the run: the material half of that A/B, with no model
+  call. On data/mesh-2wiki and data/mesh-hotpotqa, the sampled 1,000
+  questions (seed 0), the typed Constellation at top_k 50 is built with
+  k_seeds=1 and with k_seeds=8 from a snapshot of e9e9937 (the harness of PR
+  #316 with the retrieval of PR #314; data/run_reports/phx1056/), recording
+  per question whether its material holds the gold (gold_in_context) and the
+  number of seeds S. Expectation, with the figure that contradicts it:
+  (1) narrow seeding does not cost the material. On each mesh k_seeds=1 is not
+  behind k_seeds=8 in holding the gold: contradicted if k_seeds=8 holds it on
+  more questions at p < 0.05 (exact two-sided paired sign test); met if not
+  contradicted with at least fifty discordant questions; undecided under
+  fifty. S and S/top_k are reported for both settings, as quantities of their
+  own, with no expectation. Consequence: if (1) is met on both meshes, the
+  material half of the A/B is answered on two more mesh kinds and no answer
+  sitting is run for it; if contradicted on a mesh, this ticket records that
+  narrow seeding costs material there, and whether that weighs against the
+  default PHX-1099 set is for review.
 relates_to:
   - PHX-1042   # degree-hub bias — narrow seeding addresses the same symptom
   - PHX-1045   # founding demo — Beat 1 is where this is most visible
