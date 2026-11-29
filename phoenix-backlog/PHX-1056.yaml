@@ -56,9 +56,7 @@ resolution: >
   k_seeds=1 in PHX-1099; the Cockpit's mesh route and front end took it in
   this PR. The two items left are answered on two more mesh kinds. The A/B:
   material, on 2Wiki 610 against 613 (79 / 82, met), on HotpotQA 500 against
-  537 at k_seeds=8 (29 / 66, p = 0.0002, contradicted); answers (PHX-1139), on
-  HotpotQA k_seeds=1 not behind (44.0% against 42.8%), on 2Wiki not behind
-  (48.5% against 50.7%, p = 0.11). S as a quantity of its own: mean S 5.24 /
+  537 at k_seeds=8 (29 / 66, p = 0.0002, contradicted); answers (PHX-1139), on HotpotQA k_seeds=1 not significantly behind (44.0% against 42.8%, p = 0.33), on 2Wiki not significantly behind (48.5% against 50.7%, p = 0.11). S as a quantity of its own: mean S 5.24 /
   11.79 on 2Wiki and 6.45 / 12.91 on HotpotQA at k_seeds 1 / 8, name anchors
   included (S / top_k 0.105 / 0.236 and 0.129 / 0.258).
 relates_to:

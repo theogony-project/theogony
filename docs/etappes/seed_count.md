@@ -20,9 +20,9 @@
 >   eight seeds hold the gold more often (537 against 500; 66 / 29,
 >   p = 0.0002).
 > - **Answers.** The HotpotQA gain in material does not reach them: one seed
->   44.0%, eight 42.8% (58 better with eight, 70 worse, p = 0.33). Where both
->   materials hold the gold, one seed reads better (37 / 23, p = 0.09). On 2Wiki
->   one seed is not behind (48.5% against 50.7%; 75 / 97, p = 0.11). Read after
+>   44.0%, eight 42.8% (58 better with eight, 70 worse, p = 0.33). On 2Wiki
+>   one seed is not significantly behind (48.5% against 50.7%; 75 / 97,
+>   p = 0.11). Read after
 >   the fact, eight seeds answer the 2Wiki questions that name their answer
 >   better (66 / 32, p = 0.0008).
 >
@@ -34,7 +34,8 @@
 15:59–16:09 UTC; PHX-1056 and PHX-1139 done. The expectations were committed
 before each step: the material's in `ed70c58`, the answers' in `07462f2`.
 **Instrument:** a snapshot of `e9e9937` (`data/run_reports/phx1056/code-e9e9937`).
-It is a local merge, not on any branch: the harness of PR #316 with the
+It is a local merge on the unpushed branch `local/seedrun-instrument`, on no
+remote branch: the harness of PR #316 with the
 retrieval of PR #314. The retrieval of #314 is bit-for-bit main's, only
 faster.
 - **Material:** `data/run_reports/phx1056/seed_ceiling.py`. It builds the
@@ -50,8 +51,8 @@ faster.
 - **Runs:**
   `data/run_reports/qa_constellation/{hotpotqa,2wiki}_1000_phx1139_k{1,8}.json`,
   4,000 answers, every one served by deepseek-flash, none empty, 0.49 USD.
-- **Check:** each run's ceilings agree with the material count on all 2,000
-  question-settings.
+- **Check:** each run's ceilings agree with the material count on all its
+  1,000 questions, 4,000 question-settings over the four runs.
 
 ## The material (PHX-1056)
 
@@ -99,16 +100,19 @@ Committed in `07462f2`, after the material counts and before any answer:
 
 By whether the material holds the gold:
 
-| mesh | both hold (n) | only eight (n) | only one (n) |
-|---|---|---|---|
-| HotpotQA | one seed better, 23 / 37 (471), p = 0.09 | 28 / 2 (66) | 0 / 17 (29) |
-| 2Wiki | 27 / 30 (531) | 46 / 1 (82) | 1 / 39 (79) |
+| mesh | both hold (n) | only eight (n) | only one (n) | neither (n) |
+|---|---|---|---|---|
+| HotpotQA | 23 / 37 (471), p = 0.09 | 28 / 2 (66) | 0 / 17 (29) | 7 / 14 (434) |
+| 2Wiki | 27 / 30 (531) | 46 / 1 (82) | 1 / 39 (79) | 23 / 5 (308), p = 0.0009 |
 
 (Cells are eight seeds better / worse.)
 
-On HotpotQA the wider material's 37 extra questions are spent by answering
-the shared ones worse. Where both hold the gold, the one-seed material is read
-better. Neither half was an expectation.
+Where only one material holds the gold, that one answers. On HotpotQA this
+nets eight seeds +9 (28 / 2 and 0 / 17), not the 37 the material count
+suggests. Eight seeds lose that and more where both hold the gold (23 / 37,
+p = 0.09) and where neither does (7 / 14). On 2Wiki most of the eight seeds'
+net +22 lies where neither material holds the gold (23 / 5). None of these
+cells was an expectation.
 
 By the pools, read after the fact:
 
@@ -135,16 +139,16 @@ it against passages was not measured here. This was not an expectation; it is a 
 
   PHX-1056 is closed.
 - The 2Wiki comparison-question reading stays a lead. A seed count that
-  depends on the question type would be a design change. The plain reading
-  is that a comparison names two entities and one seed reaches one of them;
-  name anchors would then not reach the second. That is a reading, not a
-  measurement.
+  depends on the question type would be a design change. Why eight seeds reach what one does not there is not measured: name anchors
+already give most of these questions several seeds at `k_seeds=1`.
 
 ## Limits
 
-- **One sitting per mesh, one answering model.** Run to run, the one-seed
-  arms answer as before: 44.0 on HotpotQA as in PHX-1133, 48.5 on 2Wiki
-  against PHX-1135's 48.9. The comparisons here are within each sitting.
+- **One sitting per mesh, one answering model.** Run to run, the one-seed arms answer as before: 44.0 on HotpotQA as in
+PHX-1133's run of the same arm
+(`data/run_reports/qa_constellation/hotpotqa_1000_phx1132.json`), and 48.5 on
+2Wiki against 48.9 in PHX-1135's (`2wiki_1000_phx1135_off.json`). Both tickets
+are on branches not yet merged. The comparisons here are within each sitting.
 - **Two settings.** One seed and eight only; the sweep between them and
   above them was not run on these meshes.
 - **The pools are read after the fact**, and only the expectations above were
@@ -155,13 +159,26 @@ it against passages was not measured here. This was not an expectation; it is a 
 
 ## How to re-run
 
+`seed_ceiling.py` and `verdicts.py` live under the gitignored `data/` and are
+not in the repo. The sitting ran the `e9e9937` snapshot through `PYTHONPATH`,
+as `data/run_reports/phx1139/sitting.sh` does.
+
 ```bash
+C=data/run_reports/phx1056/code-e9e9937
+# the material, no call
+for pair in "2wikimultihopqa data/mesh-2wiki" "hotpotqa data/mesh-hotpotqa"; do
+  set -- $pair
+  PYTHONPATH=$C/src .venv/bin/python data/run_reports/phx1056/seed_ceiling.py $1 $2 \
+    data/run_reports/phx1056/seeds_$1.json
+done
+# the answers
 for pair in "2wikimultihopqa data/mesh-2wiki 2wiki" "hotpotqa data/mesh-hotpotqa hotpotqa"; do
   set -- $pair
   for k in 1 8; do
-    THEOGONY_LLM__PROVIDER=deepseek THEOGONY_LLM__MODEL_ID=deepseek-chat \
-      .venv/bin/python scripts/mesh_qa_constellation.py --root $2 --dataset $1 \
-      --arms constellation_typed --seeds $k --out $3_k$k.json
+    PYTHONPATH=$C/src THEOGONY_LLM__PROVIDER=deepseek THEOGONY_LLM__MODEL_ID=deepseek-chat \
+      .venv/bin/python $C/scripts/mesh_qa_constellation.py --root $2 --dataset $1 \
+      --arms constellation_typed --seeds $k \
+      --out data/run_reports/qa_constellation/$3_1000_phx1139_k$k.json
   done
 done
 python3 data/run_reports/phx1139/verdicts.py data/run_reports/qa_constellation data/run_reports/phx1056

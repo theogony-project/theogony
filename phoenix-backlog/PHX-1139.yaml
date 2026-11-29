@@ -42,12 +42,8 @@ acceptance: >
   of PHX-1056. A null, recorded, closes it. About 4,000 calls, roughly 0.5 USD.
 resolution: >
   Done 2026-11-29 (docs/etappes/seed_count.md). The sitting 15:59-16:09 UTC,
-  4,000 answers served by deepseek-flash, none empty, 0.49 USD; every run's
-  ceilings agree with PHX-1056's material count on all 2,000
-  question-settings. (1) Contradicted: on HotpotQA k_seeds=8 42.8% against
-  44.0% at k_seeds=1 (58 / 70, p = 0.33); the 37 extra questions its material
-  holds (28 / 2 where only it holds the gold) are spent by reading the shared
-  ones worse (23 / 37, p = 0.09). (2) Met: on 2Wiki 50.7% against 48.5%
+  4,000 answers served by deepseek-flash, none empty, 0.49 USD; every run's ceilings agree with PHX-1056's material count on all its 1,000 questions (4,000 question-settings in all). (1) Contradicted: on HotpotQA k_seeds=8 42.8% against
+  44.0% at k_seeds=1 (58 / 70, p = 0.33); read after the fact, k_seeds=8's material holds the gold on 66 questions k_seeds=1's does not (answers 28 / 2) and loses it on 29 (0 / 17), net +9 in answers, and where both hold it k_seeds=8 answers worse (23 / 37, p = 0.09), where neither does 7 / 14. (2) Met: on 2Wiki 50.7% against 48.5%
   (97 / 75, 172 discordant, p = 0.11). By the consequence for (1)
   contradicted, the default stands at k_seeds=1 on this evidence. Read after
   the fact: on the 2Wiki questions that name their answer, k_seeds=8 answers
