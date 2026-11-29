@@ -1,7 +1,7 @@
 # Accrual at equal length (PHX-1134)
 
 > **Abstract.** *Question.* On HotpotQA, PHX-1121's guarded accrual took the
-> typed Constellation from 44.0% to 48.2% exact match (PHX-1133). Its material
+> typed Constellation from 44.0% to 48.2% exact match (PHX-1133). Its prompt
 > was also 76% longer, and about half of the net gain lay where both builds'
 > material already held the answer, which a longer text could explain as well
 > as a better one. How much of the gain does the length buy? *Method.* A new arm
@@ -16,11 +16,12 @@
 > counted. *Result.* All three are met. At the accrual material's length the
 > accrual build still leads: 47.8% against 45.4% for the build without accrual
 > given as much text in more entities (67 better, 43 worse, p = 0.03). In this
-> sitting the length bought 1.8 of the 4.2 points (41 / 23, p = 0.03), and
-> accrued content kept the other 2.4. At the old length the accrual build, cut
+> sitting the length bought 1.8 to 2.2 of the 4.2 points and accrued content
+> 2.0 to 2.4, depending on which build or which length is held fixed. At the old length the accrual build, cut
 > to 27.6 entities on average, is not behind the old build's 50: 45.6% against
-> 43.6% (71 / 51, p = 0.09). The difference that survives is on dates (18 / 6
-> at equal length, 17 / 3 at the old length). On entity answers the two
+> 43.6% (71 / 51, p = 0.09). Read after the fact, the content's lead is clearest on
+> dates: half of it at equal length (18 / 6), most of it at the old length
+> (17 / 3). On entity answers the two
 > equal-length comparisons do not tell the builds apart (44 / 35 and
 > 48 / 46). *Limits.* One corpus, one reading model, one answering model, one
 > sitting. Holding the length moves the entity count, so neither cell is equal
@@ -154,15 +155,21 @@ expectation asked only for more; the difference is not significant
 | A1 vs B1 | the accrual build: what length buys | +2.2 | 47 / 25 | 0.01 | 569 vs 522 (47 / 0) |
 | B1 vs A0 | the old length: what content buys | +2.0 | 71 / 51 | 0.09 | 522 vs 500 (68 / 46) |
 
-The differences add: in this sitting the 4.2 points split into 1.8 that the
-length buys on the old build and 2.4 that the accrued content keeps at equal
-length. PHX-1133's 68 / 26 comes back as 66 / 24.
+The 4.2 points split two ways through the table, 0.4 apart:
+- holding the old build fixed, the length buys 1.8 (B0 vs A0), and the
+  accrued content keeps 2.4 at equal length (A1 vs B0);
+- holding the accrual build fixed, the length buys 2.2 (A1 vs B1), and the
+  content 2.0 at the old length (B1 vs A0).
 
-The ceiling moves mostly with the length:
+Length and content each bought about half. PHX-1133's 68 / 26 comes back as
+66 / 24.
+
+The ceiling moves with the length in count, not in which questions:
 - Extended to the accrual length, the old build's material holds the answer
   on 49 more questions and loses none.
-- Of the ceiling gap PHX-1133 counted (569 against 500), 20 questions remain
-  at equal length.
+- Of the 72 questions accrual added to the ceiling, the longer old material
+  holds 12; 37 of its own 49 are questions neither typed arm holds.
+- The net gap shrinks from 69 questions (569 against 500) to 20 (60 / 40).
 
 Where both A1 and B0 hold the answer (509 questions), A1 answers 34 better
 and 20 worse (p = 0.08). Where only one holds it, that one answers: 25 / 0
@@ -179,15 +186,17 @@ the two are level (7 / 9).
 | bridge | 811 | 54 / 31 (p = 0.02) | 55 / 41 (p = 0.18) | 52 / 14 | 31 / 16 (p = 0.04) |
 | comparison | 189 | 13 / 12 | 16 / 10 | 14 / 10 | 10 / 7 |
 
-The dates carry the content's lead at either length:
-- at equal length 18 / 6;
-- at the old length 17 / 3, the accrual build on about half the entities;
+Read after the fact, the content's lead is clearest on dates:
+- at equal length 18 / 6, 12 of the 24 net questions (entity answers 9);
+- at the old length 17 / 3, 14 of the 20 net, the accrual build on about
+  half the entities;
 - more entities without accrual move them little (7 / 2).
 
 On entity answers neither equal-length comparison tells the builds apart.
 There the accrual gain (42 / 21) is within reach of what more entities buy
-on their own (29 / 17, not significant either). Each kind's cells are under
-the significance the whole set reaches, and none was an expectation.
+on their own (29 / 17, not significant either). No kind was an expectation, and
+the cells are not corrected for how many are reported; the date cells reach
+a smaller p than the whole set, the others do not.
 
 ### Run to run
 
@@ -199,16 +208,18 @@ answers are the noise floor:
 
 Both hold the answer on exactly the same questions as before (1,000 of
 1,000), which is as it should be for prompts built by the same code from the
-same mesh. Every cell above is larger than that floor, except the per-kind
-cells under ten pairs.
+same mesh. Every whole-set cell above is larger than that floor. Within kinds and
+types several are not: entity answers at the old length (48 / 46), three
+comparison cells (13 / 12, 14 / 10, 10 / 7), and every cell under ten pairs.
 
 ## What this changes
 
 - By the consequence written for (1), every sentence that quotes PHX-1133's
   gain now adds that it holds at equal length, smaller (47.8% against 45.4%,
-  67 / 43). That covers README.md, AGENTS.md, llms.txt,
-  `docs/AGENT_SELF_INTEREST.md`, the catalogue, CHANGELOG, the etappes index,
-  PHX-1119, `accrual_hotpotqa.md` and `accrual_guards.md`.
+  67 / 43). That covers README.md, AGENTS.md (the Measured paragraph and the PHX-1119
+  row), llms.txt, `docs/AGENT_SELF_INTEREST.md`, the catalogue (PHX-1119 and
+  PHX-1133), CHANGELOG, the etappes index, PHX-1119, PHX-1133's resolution,
+  `accrual_hotpotqa.md` and `accrual_guards.md`.
 - PHX-1119's evidence is not a longer material alone. On HotpotQA the accrued
   descriptions answer better than the same number of characters in more
   entities, and at the old budget they answer at least as well with about

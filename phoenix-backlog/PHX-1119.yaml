@@ -33,7 +33,8 @@ description: >
   2026-11-29: PHX-1134 -- at equal material length the accrual build still
   leads on HotpotQA, 47.8% against 45.4% for the build without accrual given
   as much text in more entities (67 / 43, p = 0.03); in that sitting the length
-  bought 1.8 of the 4.2 points (docs/etappes/accrual_equal_length.md).
+  bought 1.8 to 2.2 of the 4.2 points, depending on which build or length is
+  held fixed (docs/etappes/accrual_equal_length.md).
 acceptance: >
   After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards
   passed on both corpora): MeshParagraphReader, replay_text and

@@ -95,7 +95,8 @@ ALL_ARMS = QA_ARMS + EXTRA_ARMS + FAIRNESS_ARMS + PRIOR_ARMS + MATCHED_ARMS
 DEFAULT_PASSAGE_K = 5
 # How deep the matched arm retrieves when its target is longer than the
 # material at `top_k`. On the HotpotQA mesh without accrual 200 entities render
-# about 19,000 characters, against a longest target of 20,835.
+# about 19,000 characters of material, against a longest target of 20,713; in
+# PHX-1134's sitting no question fell more than 10% short.
 DEFAULT_MATCHED_DEPTH = 200
 # The comparisons a run is read by, (arm, baseline): what the edges add, what
 # the rendering is worth against plain retrieval and against the prior, and the
@@ -536,9 +537,11 @@ def build_qa_jobs(
     for q in questions:
         vector = list(embed(q.question))
         golds = q.acceptable
-        # One retrieval per question for the whole constellation family: the
-        # arms differ in how the Constellation is rendered and asked about, not
-        # in what was retrieved, and sharing the object says so (contract 7).
+        # One retrieval per question at `top_k` for the constellation family: those
+        # arms differ in how the Constellation is rendered and asked about, not in
+        # what was retrieved, and sharing the object says so (contract 7). Only
+        # the matched arm retrieves a second time, at `matched_depth` (`deeper`),
+        # when its target is longer than that material.
         retrieved: RetrievalResult | None = None
 
         def once(question: str = q.question, vec: list[float] = vector) -> RetrievalResult:
