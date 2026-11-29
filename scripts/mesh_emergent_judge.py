@@ -83,6 +83,27 @@ async def _judge(llm: Any, label_a: str, qid_a: str, label_b: str, qid_b: str) -
     return data
 
 
+def group_rates(results: list[dict], group: str) -> dict[str, float]:
+    """One group's yes-rate over the pairs the judge actually judged.
+
+    A provider error or an unparsed reply is not a "no": it is counted apart
+    and left out of the rate's denominator.
+    """
+    rows = [r for r in results if r["group"] == group]
+    errors = [r for r in rows if str(r.get("reason") or "").startswith("error:")]
+    judged = [r for r in rows if r["related"] is not None]
+    yes = [r for r in judged if r["related"] is True]
+    return {
+        "pairs": float(len(rows)),
+        "judged": float(len(judged)),
+        "errors": float(len(errors)),
+        "unparsed": float(len(rows) - len(judged) - len(errors)),
+        "rate": len(yes) / max(len(judged), 1),
+        "mean_degree": sum(r["target_in_degree"] for r in rows) / max(len(rows), 1),
+        "mean_confidence": sum((r["confidence"] or 0.0) for r in yes) / max(len(yes), 1),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -208,16 +229,11 @@ def main() -> None:
     results = run_paid(llm, _all)
     print(f"  judged {len(results)} pairs in {time.perf_counter() - t0:.0f}s")
 
-    def _rate(group: str) -> tuple[float, float, float]:
-        rows = [r for r in results if r["group"] == group]
-        yes = [r for r in rows if r["related"] is True]
-        rate = len(yes) / max(len(rows), 1)
-        mean_deg = sum(r["target_in_degree"] for r in rows) / max(len(rows), 1)
-        mean_conf = sum((r["confidence"] or 0.0) for r in yes) / max(len(yes), 1)
-        return rate, mean_deg, mean_conf
-
-    e_rate, e_deg, e_conf = _rate("emergent")
-    c_rate, c_deg, c_conf = _rate("control")
+    e = group_rates(results, "emergent")
+    c = group_rates(results, "control")
+    e_rate, e_deg, e_conf = e["rate"], e["mean_degree"], e["mean_confidence"]
+    c_rate, c_deg, c_conf = c["rate"], c["mean_degree"], c["mean_confidence"]
+    errors = int(e["errors"] + c["errors"])
     lift = e_rate / c_rate if c_rate > 0 else float("inf")
 
     print()
@@ -228,6 +244,10 @@ def main() -> None:
     print(f"{'control':<12}{c_rate:>10.2%}{c_deg:>14.1f}{c_conf:>16.2f}")
     print()
     print(f"LIFT (emergent / control yes-rate): {lift:.2f}x")
+    print(
+        f"judged {e['judged']:.0f} + {c['judged']:.0f}; provider errors {errors}; "
+        f"unparsed {e['unparsed'] + c['unparsed']:.0f} (rates are over judged pairs)"
+    )
     print()
     print("--- sample emergent 'true' judgments ---")
     shown = 0
@@ -251,6 +271,10 @@ def main() -> None:
         "lift": lift,
         "emergent_mean_target_degree": e_deg,
         "control_mean_target_degree": c_deg,
+        "groups": {"emergent": e, "control": c},
+        # A pair the provider failed on is no judgment; a run with any is failed,
+        # not a lower yes-rate (contract 3).
+        "verdict": "failed" if errors else "ok",
         "results": results,
         "elapsed_s": time.perf_counter() - t0,
     }
@@ -258,6 +282,8 @@ def main() -> None:
     out = args.report_dir / f"emergent_judge_{report['run_id']}.json"
     out.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(f"\nreport: {out}")
+    if errors:
+        raise SystemExit(f"FAILED: {errors} pairs had no judgment from the provider; see {out}")
 
 
 if __name__ == "__main__":

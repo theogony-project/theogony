@@ -504,3 +504,29 @@ async def test_a_stop_is_neither_a_verdict_nor_a_description() -> None:
     with pytest.raises(AccountCannotPay):
         await LLMDescriber(llm).describe(anchor, [member])
     assert llm.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_the_verdicts_are_handed_out_before_the_describer_can_stop_the_pass(
+    tmp_path: Path,
+) -> None:
+    """PHX-1126: adjudication is paid for first; a stop in the describer must
+    not lose it, so the pass hands the verdicts out as soon as it has them."""
+    from theogony.agents.spend import SpendLimitReached
+
+    class _StoppingDescriber:
+        model_id = "stub"
+
+        async def describe(self, survivor, members):  # type: ignore[no-untyped-def]
+            raise SpendLimitReached("limit")
+
+    runtime, _ = _founding_shaped_mesh(tmp_path)
+    kept: list[list[MergeVerdict]] = []
+    with pytest.raises(SpendLimitReached):
+        await run_consolidation(
+            runtime,
+            adjudicator=_ScriptedAdjudicator({"her father": "same"}),
+            describer=_StoppingDescriber(),
+            on_verdicts=kept.append,
+        )
+    assert len(kept) == 1 and any(v.decision == "same" for v in kept[0])

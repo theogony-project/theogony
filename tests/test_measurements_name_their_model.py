@@ -8,6 +8,7 @@ deepseek-chat. These scripts must build their provider with `build_named_llm`.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -37,6 +38,23 @@ _PAID_CALL_MARKERS = (
     "OpenAI(",
     "AsyncOpenAI(",
 )
+
+
+# Scripts that call a paid model through a CLI command in a subprocess; each
+# must pass the limit through (PHX-1126).
+DRIVES_PAID_CLI = ("scripts/build_founding_mesh.py",)
+_PAID_CLI = re.compile(r'"theogony",\s*"(?:mesh",\s*"ingest|ingest|kadmos)"')
+
+
+def test_every_script_that_drives_a_paid_command_is_listed_and_passes_the_limit() -> None:
+    drives = {
+        f"scripts/{path.name}"
+        for path in sorted((ROOT / "scripts").glob("*.py"))
+        if _PAID_CLI.search(path.read_text(encoding="utf-8"))
+    }
+    assert drives == set(DRIVES_PAID_CLI), sorted(drives ^ set(DRIVES_PAID_CLI))
+    for path in DRIVES_PAID_CLI:
+        assert '"--spend-limit-usd"' in (ROOT / path).read_text(encoding="utf-8"), path
 
 
 def test_every_script_that_calls_a_paid_model_is_listed() -> None:

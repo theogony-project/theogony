@@ -39,8 +39,18 @@ resolution: >
   --spend-limit-usd (the named provider, the preflight, the limit) and says
   in its docstring why it keeps the fallback without it: a user's own read
   with their own key, and the default provider (OpenAI) cannot price a call's
-  worst case. tests/test_measurements_name_their_model.py now finds every
-  script that calls a paid model and fails on one it does not list.
+  worst case; scripts/build_founding_mesh.py, which drives mesh ingest once
+  per source, passes the same flag through. Both passes hand out what they
+  have paid for before a stop can end them: the consolidation pass its
+  verdicts (written where --verdicts replays them), the contradiction pass
+  each finding (appended to a JSONL --replay takes). The judge counts a
+  provider error or an unparsed reply apart instead of as a "no", and writes
+  a run with any error as failed. tests/test_measurements_name_their_model.py
+  finds every script that builds a provider or drives a paid command and
+  fails on one it does not list. Found by the review and left out of scope:
+  the Gen-1 and interactive paths in src/ that still build the provider with
+  its fallback and no limit, now PHX-1136.
 relates_to:
   - PHX-1124   # the limit these paths lack
   - PHX-1123   # the fallback three of them still use
+  - PHX-1136   # the paths in src/ this left

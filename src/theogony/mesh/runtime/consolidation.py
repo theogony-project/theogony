@@ -822,6 +822,7 @@ async def run_consolidation(
     w_max: float = 1.0,
     max_out_degree: int = DEFAULT_MAX_OUT_DEGREE,
     dry_run: bool = False,
+    on_verdicts: Callable[[list[MergeVerdict]], None] | None = None,
 ) -> tuple[ConsolidationResult, list[MergeProposal], list[MergeVerdict]]:
     """One consolidation pass over the whole substrate.
 
@@ -861,6 +862,10 @@ async def run_consolidation(
         return result, proposals, []
 
     verdicts = await adjudicate(proposals, nodes_by_id, adjudicator)
+    # Paid for by now: handed out before the describer can stop the pass, so a
+    # stop there loses no verdict (PHX-1126).
+    if on_verdicts is not None:
+        on_verdicts(verdicts)
     result.adjudicated = len(verdicts)
     counts: dict[str, int] = defaultdict(int)
     for verdict in verdicts:

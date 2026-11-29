@@ -27,6 +27,7 @@ import argparse
 import asyncio
 import json
 from pathlib import Path
+from typing import Any
 
 from theogony.agents.factory import build_named_llm
 from theogony.agents.spend import run_paid
@@ -96,6 +97,29 @@ def main() -> None:
             embed = BGESmallEnEmbedder().embed_many
             print(f"describer:   {llm.model_id}")
 
+    # The verdicts are written as soon as they are paid for, in the form
+    # --verdicts replays, so a stop in the describer loses none (PHX-1126).
+    verdicts_path = args.out or Path(f"{args.root}.consolidation_verdicts.json")
+
+    def keep(paid: list[Any]) -> None:
+        if args.verdicts or adjudicator is None:
+            return
+        verdicts_path.write_text(
+            json.dumps(
+                {
+                    "result": {"adjudicator_model": adjudicator.model_id, "partial": True},
+                    "verdicts": [
+                        {"decision": v.decision, "reason": v.reason, **vars(v.proposal)}
+                        for v in paid
+                    ],
+                },
+                indent=2,
+                default=str,
+            ),
+            encoding="utf-8",
+        )
+        print(f"verdicts kept: {verdicts_path}  (replay with --verdicts)")
+
     def work():  # type: ignore[no-untyped-def]
         return run_consolidation(
             runtime,
@@ -104,6 +128,7 @@ def main() -> None:
             embed=embed,
             max_name_df=args.max_name_df,
             coalesce=args.coalesce,
+            on_verdicts=keep,
         )
 
     # A stop ends the pass with its reason instead of merging on (PHX-1124).

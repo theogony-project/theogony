@@ -337,8 +337,13 @@ async def test_a_compatible_verdict_writes_nothing(tmp_path: Path) -> None:
             _mention(p2, apollo),
         ]
     )
-    result = await run_contradiction_pass(rt, _FixedAdjudicator("COMPATIBLE"))
+    kept: list[dict] = []
+    result = await run_contradiction_pass(
+        rt, _FixedAdjudicator("COMPATIBLE"), on_finding=kept.append
+    )
     assert result.candidates == 1 and result.confirmed == 0 and result.compatible == 1
+    # each finding is handed out as it is judged (PHX-1126)
+    assert kept == result.findings
     assert result.edges_written == 0 and result.chunks_marked == 0
     assert not [e for e in rt.edges.load_all_edges() if e.relation_kind == "contradicts"]
     # the finding is still recorded, so a re-run can replay it without spending

@@ -75,12 +75,27 @@ def main() -> None:
     adjudicator: ContradictionAdjudicator
     llm = None
     if args.replay is not None:
-        previous = json.loads(args.replay.read_text(encoding="utf-8"))
-        adjudicator = ReplayAdjudicator.from_findings(previous["findings"])
+        text = args.replay.read_text(encoding="utf-8")
+        if args.replay.suffix == ".jsonl":  # the findings a stopped run kept
+            findings = [json.loads(line) for line in text.splitlines() if line.strip()]
+        else:
+            findings = json.loads(text)["findings"]
+        adjudicator = ReplayAdjudicator.from_findings(findings)
     else:
         settings = Settings()
         llm = build_named_llm(settings, spend_limit_usd=args.spend_limit_usd)
         adjudicator = LLMContradictionAdjudicator(llm)
+
+    # Each paid finding is appended as it is judged, so a stop loses none;
+    # --replay takes the file (PHX-1126).
+    kept = (args.out or Path(f"{args.root}.contradiction_findings.json")).with_suffix(".jsonl")
+    if llm is not None:
+        kept.write_text("", encoding="utf-8")
+
+    def keep(finding: dict) -> None:
+        if llm is not None:
+            with kept.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(finding, ensure_ascii=False) + "\n")
 
     def work():  # type: ignore[no-untyped-def]
         return run_contradiction_pass(
@@ -90,6 +105,7 @@ def main() -> None:
             limit=args.limit,
             apply=args.apply,
             log=_say,
+            on_finding=keep,
         )
 
     # A stop ends the run with its reason instead of judging on (PHX-1124).
