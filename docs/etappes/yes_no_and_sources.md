@@ -36,6 +36,10 @@ The sentence lifts five passages 5.2 points, not only on yes/no questions. The
 anchors of this page came back within a point.
 
 **Status:** 2026-10-19, measured twice; both tickets closed.
+**Since:** 2026-11-29, PHX-1125: the change log puts an upgrade of the model behind
+`deepseek-chat` on 2026-10-17, between this etappe's September and October
+sittings; comparisons across them are of one name
+([`model_behind_the_name.md`](model_behind_the_name.md)).
 **Instrument:** `scripts/mesh_qa_constellation.py` with the arms below on
 `data/mesh-2wiki` (the mesh of PHX-1110: 6,119 passages replayed from cached
 Kadmos readings, 35,906 nodes, 649,695 edges, 0 ticks), deepseek-chat at
