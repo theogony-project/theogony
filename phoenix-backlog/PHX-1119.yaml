@@ -42,8 +42,10 @@ description: >
   equal-length evidence for the default rests on HotpotQA alone (PHX-1134);
   whether that suffices is for human review
   (docs/etappes/accrual_equal_length_2wiki.md).
+  2026-11-29: the maintainer decided that HotpotQA's equal-length evidence
+  suffices; the default goes ahead with both guards.
 acceptance: >
-  After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards passed on both corpora), and a human decision on whether the equal-length evidence of HotpotQA alone suffices (PHX-1135): MeshParagraphReader, replay_text and
+  After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards passed on both corpora); the human decision PHX-1135 asked for was taken on 2026-11-29 (HotpotQA's equal-length evidence suffices): MeshParagraphReader, replay_text and
   ingest_cached_readings default to accrue_descriptions=True with both guards
   (accrue_unnamed=False, revise_identity_vector=False); `theogony mesh demo` rebuilt from the bundled
   readings and its node, edge and relation counts in AGENTS.md, README.md,

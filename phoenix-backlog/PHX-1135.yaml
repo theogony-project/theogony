@@ -71,6 +71,8 @@ resolution: >
   contradicted, the sentences that quote the 2Wiki accrual gain now add that
   it is not told apart at equal length, and PHX-1119 has a dated line that the
   equal-length evidence rests on HotpotQA alone, for human review.
+  The maintainer decided the same day that HotpotQA's equal-length evidence
+  suffices for PHX-1119.
 relates_to:
   - PHX-1134   # the same measurement on HotpotQA
   - PHX-1121   # the 2Wiki builds and their sitting

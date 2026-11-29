@@ -32,7 +32,8 @@
 > - the sentences that quote the 2Wiki accrual gain now add that at equal
 >   length it is not told apart from as much text in more entities;
 > - PHX-1119 records that the equal-length evidence rests on HotpotQA alone;
-> - whether that suffices for the default is for human review.
+> - whether that suffices for the default was for human review, and the
+>   maintainer decided the same day that it does.
 
 **Status:** 2026-11-29. Expectations committed (0fab291) before any 2Wiki
 count:
@@ -212,8 +213,9 @@ corpora was not an expectation, and it is not done here.
   PHX-1134 entry, the catalogue's PHX-1119 and PHX-1134 rows, the etappes
   index's PHX-1134 row and PHX-1134's etappe add that its equal-length test
   was not met on 2Wiki.
-- PHX-1119 now waits on that human decision before an agent can finish it:
-  its acceptance and its row in AGENTS.md say so.
+- PHX-1119 waited on that human decision before an agent could finish it.
+  The maintainer took it the same day: HotpotQA's equal-length evidence
+  suffices, and PHX-1119 goes ahead with both guards.
 
 ## Limits
 
