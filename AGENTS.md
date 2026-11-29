@@ -33,7 +33,6 @@ Tickets chosen because an agent can finish them alone: each names its instrument
 | Ticket | What | Done when |
 |---|---|---|
 | [`PHX-1122`](phoenix-backlog/PHX-1122.yaml) | The linker's naming guard lets a mention onto a node that does not bear its name: an estimated 15% of the 2Wiki mesh's mentions (60 of a sample of 400, all of them links to an existing node), wrong in 45 of the 54 the two judges agree on | the PHX-1120 audit on a rebuilt mesh finds fewer wrong placements without fragmenting the right ones, and the answer arms say what it costs or gains; a recorded null counts |
-| [`PHX-1119`](phoenix-backlog/PHX-1119.yaml) | Accrual of descriptions at re-mention is the reader's default since 2026-11-29, with both PHX-1121 guards (gains on 2Wiki and HotpotQA with no mention moved, PHX-1121, PHX-1133; at equal length ahead on HotpotQA, PHX-1134, not told apart on 2Wiki, PHX-1135; the maintainer decided HotpotQA's result suffices) | `scripts/fresh_clone_probe.sh` green with the new default — the demo, `mesh_ask` and `mesh_append` from a fresh clone with no keys; it installs about 1.4 GB, so it waits for an unmetered connection |
 
 The full queue is [`docs/PHOENIX_BACKLOG.md`](docs/PHOENIX_BACKLOG.md). How a contribution lands: a branch, one issue, the four commands of contract 5 green, a PR whose body says what was measured and how to re-run it. A human merges; make that the only thing left for them to do.
 
