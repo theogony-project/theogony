@@ -299,7 +299,8 @@ class MeshParagraphReader:
         # measurements, the write path before PHX-1119.
         self.accrue_descriptions = accrue_descriptions
         # Accrual only from a mention that calls the node by its name (PHX-1121);
-        # True restores PHX-1118's arm, where any re-mention accrued.
+        # True, with revise_identity_vector=True, restores PHX-1118's arm, where
+        # any re-mention accrued.
         self.accrue_unnamed = accrue_unnamed
         # Whether a revision re-embeds the identity vector too; False, the
         # default since PHX-1119, is PHX-1121's second guard. The linker matches

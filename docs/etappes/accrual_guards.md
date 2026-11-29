@@ -307,11 +307,12 @@ On the pools of PHX-1127 the typed Constellation gains on both: 51 / 12 on the
 
 ```bash
 # the two guarded arms (the off and on meshes are PHX-1118's)
-.venv/bin/python scripts/mesh_qa_mesh_ingest.py --root data/mesh-2wiki-named --fresh --accrue-descriptions
+.venv/bin/python scripts/mesh_qa_mesh_ingest.py --root data/mesh-2wiki-named --fresh --accrue-descriptions --no-keep-identity-vector
 .venv/bin/python scripts/mesh_qa_mesh_ingest.py --root data/mesh-2wiki-named-kept --fresh --accrue-descriptions --keep-identity-vector
-# PHX-1118's arm, now that the guard is the default under --accrue-descriptions
+# PHX-1118's arm, now that both guards are the default (--accrue-unnamed lifts
+# the first, --no-keep-identity-vector the second)
 # (into a root of its own: data/mesh-2wiki-on is the measured mesh)
-.venv/bin/python scripts/mesh_qa_mesh_ingest.py --root data/mesh-2wiki-on-rebuilt --fresh --accrue-descriptions --accrue-unnamed
+.venv/bin/python scripts/mesh_qa_mesh_ingest.py --root data/mesh-2wiki-on-rebuilt --fresh --accrue-descriptions --accrue-unnamed --no-keep-identity-vector
 # the identity controls, per arm
 .venv/bin/python scripts/mesh_identity_controls.py --root data/mesh-2wiki-named --json data/run_reports/phx1121/controls_named.json
 .venv/bin/python scripts/mesh_identity_controls.py --root data/mesh-2wiki-off --against data/mesh-2wiki-named --dataset '' \
@@ -340,3 +341,8 @@ done
 .venv/bin/python scripts/mesh_qa_pair_runs.py --a data/run_reports/qa_constellation/2wiki_1000_guards_off.json \
   --b data/run_reports/qa_constellation/2wiki_1000_guards_named-kept.json
 ```
+
+*Since 2026-11-29 (PHX-1119) both guards are the script's default: the named
+arm needs `--no-keep-identity-vector`, PHX-1118's arm `--accrue-unnamed
+--no-keep-identity-vector`, the off arm `--no-accrue-descriptions`, as the
+lines above now say.*

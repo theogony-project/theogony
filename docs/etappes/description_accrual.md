@@ -298,8 +298,8 @@ co-firing, after it ([`plan_from_the_vision_2026-09.md`](plan_from_the_vision_20
 ## How to re-run
 
 ```bash
-.venv/bin/python scripts/mesh_qa_mesh_ingest.py --dataset 2wikimultihopqa --root data/mesh-2wiki-off --fresh
-.venv/bin/python scripts/mesh_qa_mesh_ingest.py --dataset 2wikimultihopqa --root data/mesh-2wiki-on --fresh --accrue-descriptions --accrue-unnamed
+.venv/bin/python scripts/mesh_qa_mesh_ingest.py --dataset 2wikimultihopqa --root data/mesh-2wiki-off --fresh --no-accrue-descriptions
+.venv/bin/python scripts/mesh_qa_mesh_ingest.py --dataset 2wikimultihopqa --root data/mesh-2wiki-on --fresh --accrue-descriptions --accrue-unnamed --no-keep-identity-vector
 .venv/bin/python scripts/mesh_identity_controls.py --root data/mesh-2wiki-off --json data/run_reports/phx1118/controls_off.json
 .venv/bin/python scripts/mesh_identity_controls.py --root data/mesh-2wiki-on --json data/run_reports/phx1118/controls_on.json
 .venv/bin/python scripts/mesh_identity_controls.py --root data/mesh-2wiki-off --against data/mesh-2wiki-on --dataset '' --json data/run_reports/phx1118/controls_diff.json
@@ -314,4 +314,7 @@ minutes each, about one euro each on deepseek-chat.
 *Since 2026-11-09 (PHX-1121) `--accrue-descriptions` alone accrues only from
 a mention whose label is the node's name; this arm, which accrued from every
 re-mention, needs `--accrue-unnamed` as well, as the line above now says
-([`accrual_guards.md`](accrual_guards.md)).*
+([`accrual_guards.md`](accrual_guards.md)). Since 2026-11-29 (PHX-1119) the
+script accrues with both guards by default: the off arm needs
+`--no-accrue-descriptions` and this arm `--no-keep-identity-vector` too, as
+the lines above now say.*

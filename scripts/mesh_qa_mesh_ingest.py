@@ -52,7 +52,8 @@ def main() -> None:
         "--accrue-unnamed",
         action="store_true",
         help="with --accrue-descriptions, also accrue from a mention that does not call the "
-        "node by its name: PHX-1118's arm, before the PHX-1121 guard",
+        "node by its name (lifts PHX-1121's first guard); PHX-1118's arm is "
+        "--accrue-unnamed --no-keep-identity-vector",
     )
     ap.add_argument(
         "--keep-identity-vector",

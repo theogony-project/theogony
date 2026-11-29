@@ -235,7 +235,8 @@ THEOGONY_LLM__PROVIDER=deepseek THEOGONY_LLM__MODEL_ID=deepseek-chat \
     --out data/run_reports/qa_constellation/2wiki_1000_yn_sources_v2.json
 ```
 
-The mesh is rebuilt without a key by `scripts/mesh_qa_mesh_ingest.py`; the
+The mesh is rebuilt without a key by `scripts/mesh_qa_mesh_ingest.py
+--no-accrue-descriptions` (accrual is the script's default since PHX-1119); the
 answer run costs about one euro and prints every figure above, the pairs by
 kind included.
 
