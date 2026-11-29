@@ -827,10 +827,10 @@
       let body;
       if (backend === "mesh") {
         url = "/cockpit/api/mesh/ask-stream";
+        // No `seeds`: the route applies the library's default (PHX-1056).
         body = {
           q,
           top_k: k,
-          seeds: 8,
           operator: operatorEl ? operatorEl.value : "ppr",
         };
       } else {

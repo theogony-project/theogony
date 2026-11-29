@@ -1,7 +1,7 @@
 id: PHX-1056
 category: retrieval-quality
 priority: medium
-status: open
+status: in_progress
 generation_target: MESH migration — retrieval defaults (S3/S4)
 title: "Default seed count over-seeds retrieval; narrow seeding measurably outperforms"
 filed_by: Claude Code (seeding-ceiling follow-up, 2026-08-16)
@@ -51,6 +51,15 @@ description: >
   seed count *relative to the working-set depth* (S/k), not S alone. The benchmark
   broke at S/k = 2.0 and worked at 0.4; production sits at 8/30 ~ 0.27.
 
+remaining: >
+  Checked 2026-11-29. The default moved: DEFAULT_K_SEEDS = 1
+  (src/theogony/mesh/retrieval/defaults.py) since PHX-1099, which retrieve()
+  and the Cockpit service take, after PHX-1090's founding-mesh seed sweep and
+  PHX-1091's narrowing to 5. The Cockpit's mesh route still fell back to 8
+  and its front end sent 8; both now take the library's default, and a test
+  pins it. Still open: a k_seeds A/B on a second mesh kind (mesh-wiki-100k or
+  the 2Wiki mesh; the 2Wiki answer arm ran only at k_seeds=1), and S/k
+  reported as a quantity of its own.
 relates_to:
   - PHX-1042   # degree-hub bias — narrow seeding addresses the same symptom
   - PHX-1045   # founding demo — Beat 1 is where this is most visible
