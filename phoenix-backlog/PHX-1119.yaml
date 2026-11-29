@@ -1,7 +1,7 @@
 id: PHX-1119
 category: substrate-ingestion
 priority: low
-status: open
+status: in_progress
 generation_target: MESH — Kadmos v2 write path (migration step S2); the shipped default
 title: "Accrual of descriptions at re-mention becomes the reader's default"
 filed_by: Claude Code (2026-10-26, from the PHX-1118 measurement)
@@ -44,6 +44,22 @@ description: >
   (docs/etappes/accrual_equal_length_2wiki.md).
   2026-11-29: the maintainer decided that HotpotQA's equal-length evidence
   suffices; the default goes ahead with both guards.
+  2026-11-29: switched on. MeshParagraphReader, replay_text and
+  ingest_cached_readings default to accrue_descriptions=True with
+  accrue_unnamed=False and revise_identity_vector=False; `theogony mesh ingest`
+  and scripts/mesh_qa_mesh_ingest.py take --no-accrue-descriptions for the off
+  arm (and the script --no-keep-identity-vector for PHX-1118's). The demo,
+  rebuilt from the bundled readings before and after: 723 nodes, 17,507 edges
+  and 979 typed relations both times; with accrual 123 descriptions accrued in
+  235 revisions, mean description 81.1 -> 109.0 characters. The demo
+  workspace's controls (scripts/mesh_identity_controls.py --dataset '') differ
+  only in the description fields and the revision audit rows: mention edges,
+  mentioned nodes and the top in-degree list are the same
+  (data/run_reports/phx1119/controls_{before,after}.json).
+remaining: >
+  scripts/fresh_clone_probe.sh green with the new default. It installs the
+  project into a fresh environment, about 1.4 GB, and waits for an unmetered
+  connection (the maintainer is on a metered link until about 2026-12-05).
 acceptance: >
   After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards passed on both corpora); the human decision PHX-1135 asked for was taken on 2026-11-29 (HotpotQA's equal-length evidence suffices): MeshParagraphReader, replay_text and
   ingest_cached_readings default to accrue_descriptions=True with both guards

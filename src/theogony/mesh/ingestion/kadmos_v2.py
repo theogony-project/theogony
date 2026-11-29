@@ -283,21 +283,26 @@ class MeshParagraphReader:
         compact_every: int = _COMPACT_EVERY,
         embedder: EmbeddingProvider | None = None,
         connectivity_metrics: bool = True,
-        accrue_descriptions: bool = False,
+        accrue_descriptions: bool = True,
         accrue_unnamed: bool = False,
-        revise_identity_vector: bool = True,
+        revise_identity_vector: bool = False,
     ) -> None:
         self.mesh = mesh
         self.llm = llm
         # When a paragraph mentions an entity the substrate already holds, fold
         # the paragraph's description of it into the node (PHX-1118, track D
-        # step 1). Off by default: the two arms of the measurement are built
-        # from the same code, and the demo and mesh_append keep today's path.
+        # step 1). On by default since PHX-1119, with both of PHX-1121's guards
+        # (the two parameters below): every guarded arm kept an answer gain on
+        # 2Wiki and HotpotQA with no mention moved (PHX-1121, PHX-1133), and on
+        # HotpotQA the gain held at equal material length (PHX-1134; on 2Wiki it
+        # was not told apart, PHX-1135). False builds the off arm of those
+        # measurements, the write path before PHX-1119.
         self.accrue_descriptions = accrue_descriptions
         # Accrual only from a mention that calls the node by its name (PHX-1121);
         # True restores PHX-1118's arm, where any re-mention accrued.
         self.accrue_unnamed = accrue_unnamed
-        # Whether a revision re-embeds the identity vector too. The linker matches
+        # Whether a revision re-embeds the identity vector too; False, the
+        # default since PHX-1119, is PHX-1121's second guard. The linker matches
         # a mention against `description_vector`; retrieval seeds on
         # `semantic_vector`. False leaves the identity vector as the node was
         # created — its text is the revised description's own prefix — so the

@@ -143,6 +143,15 @@ def mesh_ingest(
             "0 restores the uncapped all-pairs lattice (the A/B control arm)."
         ),
     ),
+    accrue_descriptions: bool = typer.Option(
+        True,
+        "--accrue-descriptions/--no-accrue-descriptions",
+        help=(
+            "PHX-1119: fold a later mention's description into the node it names, "
+            "with both PHX-1121 guards. --no-accrue-descriptions builds the write path "
+            "before PHX-1119 (the off arm of PHX-1118's measurement)."
+        ),
+    ),
     mesh_root: Path | None = MESH_ROOT,
 ) -> None:
     """Read a source into the MESH substrate with dense paragraph topology."""
@@ -156,6 +165,7 @@ def mesh_ingest(
         max_paragraphs=paragraphs if paragraphs > 0 else 0,
         settings=settings,
         max_structural_neighbours=structural_neighbours,
+        accrue_descriptions=accrue_descriptions,
     )
 
     if text_file:

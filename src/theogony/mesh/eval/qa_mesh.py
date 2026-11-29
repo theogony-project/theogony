@@ -177,9 +177,9 @@ async def ingest_cached_readings(
     max_paragraphs: int = 0,
     compact_every: int = 200,
     on_call: Callable[[int], None] | None = None,
-    accrue_descriptions: bool = False,
+    accrue_descriptions: bool = True,
     accrue_unnamed: bool = False,
-    revise_identity_vector: bool = True,
+    revise_identity_vector: bool = False,
 ) -> ReplayIngestReport:
     """Write a corpus into a mesh through the shipped reader, readings replayed.
 

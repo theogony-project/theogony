@@ -907,12 +907,12 @@ def test_the_question_type_travels_from_the_question_to_its_answers(tmp_path) ->
 def test_the_harness_passes_the_accrual_switch_to_the_reader(tmp_path) -> None:
     """PHX-1118: both arms of the measurement are built through this helper."""
     off = MeshRuntime(tmp_path / "off", semantic_dim=8, frame_dim=8)
-    off_report = asyncio.run(ingest_cached_readings(off, PASSAGES, READINGS))
+    off_report = asyncio.run(
+        ingest_cached_readings(off, PASSAGES, READINGS, accrue_descriptions=False)
+    )
     assert off_report.report["descriptions_revised"] == 0
     on = MeshRuntime(tmp_path / "on", semantic_dim=8, frame_dim=8)
-    on_report = asyncio.run(
-        ingest_cached_readings(on, PASSAGES, READINGS, accrue_descriptions=True)
-    )
+    on_report = asyncio.run(ingest_cached_readings(on, PASSAGES, READINGS))
     assert on_report.report["descriptions_revised"] >= 1
     george = next(
         n

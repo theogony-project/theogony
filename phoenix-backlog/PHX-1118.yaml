@@ -115,7 +115,8 @@ resolution: >
   cached copy on the Q-ID path went stale after a flush; the flush order keeps
   edges and audit rows when the embedder fails; the sentence split cut
   initials into letters the dedupe then dropped. Accrual stays off by default
-  here; switching it on for the shipped reader is PHX-1119.
+  here; switching it on for the shipped reader is PHX-1119
+  (done 2026-11-29, with both of PHX-1121's guards).
   2026-11-29: PHX-1135 -- at equal length, on the guarded build, the 2Wiki gain is
   not told apart from the build without accrual given as much text in more
   entities (53.0% against 51.1%, 80 / 61, p = 0.13; docs/etappes/accrual_equal_length_2wiki.md).

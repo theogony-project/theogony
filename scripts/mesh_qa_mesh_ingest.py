@@ -42,10 +42,11 @@ def main() -> None:
     )
     ap.add_argument(
         "--accrue-descriptions",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help="fold later mentions into existing descriptions (PHX-1118), only from a mention "
         "that calls the node by its name (PHX-1121; --accrue-unnamed for every mention); "
-        "default off = today's write path",
+        "on by default since PHX-1119, --no-accrue-descriptions builds the off arm",
     )
     ap.add_argument(
         "--accrue-unnamed",
@@ -55,10 +56,12 @@ def main() -> None:
     )
     ap.add_argument(
         "--keep-identity-vector",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help="with --accrue-descriptions, leave each node's identity vector "
         "(description_vector) as it was created; only the description and the semantic "
-        "vector follow the accrued text (PHX-1121)",
+        "vector follow the accrued text (PHX-1121). On by default since PHX-1119; "
+        "--no-keep-identity-vector re-embeds it, as PHX-1118's arm did",
     )
     ap.add_argument(
         "--log-level",
