@@ -1,7 +1,7 @@
 id: PHX-1134
 category: evaluation
 priority: high
-status: in_progress
+status: done
 generation_target: MESH — answer benchmark (accrual's gain at equal material length)
 title: "With accrual the typed Constellation's material is 76% longer, and how much of its gain the length buys is not separated"
 filed_by: Claude Code (2026-11-29)
@@ -64,9 +64,6 @@ description: >
   better, and whether to switch on that is for human review. If (2) is
   contradicted, the etappe and PHX-1119 say that accrued descriptions do not
   fit the old budget: at the old length the accrual build answers worse.
-remaining: >
-  Everything after the expectations: the length and ceiling counts (no call),
-  the sitting, the verdicts, the etappe and the corrections they call for.
 acceptance: >
   The matched arm in the harness with a test that the arms already measured
   build the same prompts; the length and ceiling counts of every arm, made
@@ -74,12 +71,36 @@ acceptance: >
   met, contradicted or undecided by its stated figure, with the documents
   corrected by the consequences above. A null or a contradiction, recorded,
   closes it. About 4,000 calls, roughly 1.1 USD.
+resolution: >
+  Done 2026-11-29 (docs/etappes/accrual_equal_length.md). The description above
+  stands as written; it was committed (35715ea) before any length, ceiling or
+  answer was counted. One deviation: the matched arms' lengths and ceilings
+  were not counted separately before the sitting, to spare the battery (no
+  mains power); the sitting records each answer's material length, and both
+  matched arms met their targets (mean gaps 30 and 71 characters, none more
+  than 10% short). Lengths counted 03:05-03:29 UTC, the sitting 03:29-04:34
+  UTC, 4,000 answers by deepseek-chat, none empty, 0.42 USD.
+  Arms: A0 typed on off 43.6% (5,329 characters of material), B0 matched on
+  off 45.4% (9,444, 93.0 entities), B1 matched on kept 45.6% (5,329, 27.6
+  entities), A1 typed on kept 47.8% (9,449).
+  (1) Met. A1 vs B0 67 / 43, p = 0.028.
+  (2) Met. B1 vs A0 71 / 51, 122 discordant pairs, p = 0.085: not behind,
+  not shown ahead.
+  (3) Met. A1 holds the gold on 569 questions, B0 on 549 (60 / 40, p = 0.057,
+  not significant).
+  The length bought 1.8 of the sitting's 4.2 points (B0 vs A0 41 / 23, p =
+  0.03), content kept 2.4; dates carry most of it (A1 vs B0 18 / 6, B1 vs A0
+  17 / 3), entity answers are not told apart at equal length (44 / 35, 48 /
+  46). By the consequence for (1), the sentences that quote PHX-1133's gain
+  now add that it holds at equal length, smaller. Run to run, the typed arms
+  against their earlier sittings: 12 / 16 and 9 / 13.
 relates_to:
   - PHX-1133   # the gain on HotpotQA whose length this separates
   - PHX-1121   # the guards the accrual build uses
   - PHX-1119   # the default this is evidence for or against
   - PHX-1131   # the precedent: a lead that did not survive equal terms
 linked_docs:
+  - docs/etappes/accrual_equal_length.md
   - docs/etappes/accrual_hotpotqa.md
   - docs/etappes/fair_passages_and_prior.md
 linked_scripts:
