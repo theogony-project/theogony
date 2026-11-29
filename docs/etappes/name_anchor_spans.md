@@ -21,8 +21,10 @@
 >
 > No question lost the gold on either mesh. *Decision.* By the consequence
 > written first, the wider anchors stay an option, because two of the four
-> expectations are undecided. A confirmatory sitting on a fresh sample, with
-> expectations written for a change this sparse, is PHX-1143.
+> expectations are undecided. PHX-1143 meant to confirm on a fresh sample. Its
+> seed drew the same 1,000 questions, so it is a second sitting on them: it
+> agrees (2Wiki 64 / 19, HotpotQA 18 / 9, no material lost), and the default
+> is left. Unseen questions are PHX-1144.
 
 **Status:** 2026-11-29. Expectations committed in `15ddbb7`; the material
 counted 16:28–16:35 UTC, the answers 16:35–16:45 UTC. PHX-1142 done, the
@@ -92,6 +94,26 @@ never cost the gold in material: no question on either mesh lost it, in
   cannot make it more than that. PHX-1143 measures it again on a fresh
   sample, with expectations written for a sparse change: a bound on losses
   instead of a count of pairs.
+
+## The second sitting (PHX-1143)
+
+PHX-1143 committed four expectations for a fresh sample (sampling seed 1):
+the 2Wiki gains again, and on each mesh a bound of ten on the questions the
+wider anchors cost, in material and in answers. The loader returned the same
+1,000 questions on both meshes. The cached sets hold exactly the questions
+the meshes were read for, so no other sample exists without reading new
+passages.
+
+| | narrow | wide | gained / lost (or better / worse) |
+|---|---:|---:|---:|
+| 2Wiki, material | 610 | 666 | 56 / 0 (identical: deterministic) |
+| HotpotQA, material | 500 | 507 | 7 / 0 |
+| 2Wiki, EM | 48.0 | 52.5 | 64 / 19 (p = 7 × 10⁻⁷) |
+| HotpotQA, EM | 43.4 | 44.3 | 18 / 9 (p = 0.12) |
+
+All four bounds are met as figures. The consequence assumed an independent
+sample, though, and this is the same one. The default is therefore left, and
+the wider anchors stay an option with two answer sittings that agree.
 
 ## Limits
 

@@ -1,7 +1,7 @@
 id: PHX-1143
 category: retrieval
 priority: high
-status: in_progress
+status: done
 generation_target: src/theogony/mesh/retrieval/retrieve.py (the name-anchor default)
 title: "The wider name anchors need a confirmation the sparse-change rule can decide"
 filed_by: Claude Code (2026-11-29, from PHX-1142)
@@ -37,8 +37,22 @@ description: >
   with the record's earlier figures standing as measured at the narrow
   anchors, and AGENTS.md and llms.txt say from when. If any is contradicted,
   they stay an option, and this ticket says which and why.
-remaining: >
-  The counts, the sitting, the verdicts, the etappe and the default.
+resolution: >
+  Done 2026-11-29, on a premise that failed. The sitting asked for "a
+  different 1,000 questions (sampling seed 1)"; load_dataset returned the same
+  1,000, overlap 1,000 of 1,000 on both meshes, because the cached benchmark
+  sets hold exactly the 1,000 questions the meshes were read for. The sitting
+  is therefore a second one on the same questions. The material is
+  deterministic and came out identical (2Wiki 610 -> 666, 56 / 0; HotpotQA
+  500 -> 507, 7 / 0); the answers are a new draw (2Wiki 48.0% -> 52.5%,
+  64 / 19, p = 7e-7; HotpotQA 43.4% -> 44.3%, 18 / 9). As figures all four
+  expectations are met: (1) 56 / 0; (2) no question lost the gold on either
+  mesh; (3) 64 / 19; (4) worse minus better -45 and -9. The consequence was
+  written for an independent sample, and this is not one, so the default is
+  left as it is. The wide anchors stay an option, now with two answer
+  sittings that agree and no material lost in 4,000 question-settings. A
+  fresh sample needs new questions read into a mesh, a reading cost and a
+  download: PHX-1144.
 acceptance: >
   The counts and the sitting above, an etappe that marks each expectation by
   its stated figure, and the default changed or left by the consequence. A
