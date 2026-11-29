@@ -1,7 +1,7 @@
 id: PHX-1056
 category: retrieval-quality
 priority: medium
-status: in_progress
+status: done
 generation_target: MESH migration — retrieval defaults (S3/S4)
 title: "Default seed count over-seeds retrieval; narrow seeding measurably outperforms"
 filed_by: Claude Code (seeding-ceiling follow-up, 2026-08-16)
@@ -51,32 +51,16 @@ description: >
   seed count *relative to the working-set depth* (S/k), not S alone. The benchmark
   broke at S/k = 2.0 and worked at 0.4; production sits at 8/30 ~ 0.27.
 
-remaining: >
-  Checked 2026-11-29. The default moved: DEFAULT_K_SEEDS = 1
-  (src/theogony/mesh/retrieval/defaults.py) since PHX-1099, which retrieve()
-  and the Cockpit service take, after PHX-1090's founding-mesh seed sweep and
-  PHX-1091's narrowing to 5. The Cockpit's mesh route still fell back to 8
-  and its front end sent 8; both now take the library's default, and a test
-  pins it. Still open: a k_seeds A/B on a second mesh kind (mesh-wiki-100k or
-  the 2Wiki mesh; the 2Wiki answer arm ran only at k_seeds=1), and S/k
-  reported as a quantity of its own.
-  2026-11-29, before the run: the material half of that A/B, with no model
-  call. On data/mesh-2wiki and data/mesh-hotpotqa, the sampled 1,000
-  questions (seed 0), the typed Constellation at top_k 50 is built with
-  k_seeds=1 and with k_seeds=8 from a snapshot of e9e9937 (the harness of PR
-  #316 with the retrieval of PR #314; data/run_reports/phx1056/), recording
-  per question whether its material holds the gold (gold_in_context) and the
-  number of seeds S. Expectation, with the figure that contradicts it:
-  (1) narrow seeding does not cost the material. On each mesh k_seeds=1 is not
-  behind k_seeds=8 in holding the gold: contradicted if k_seeds=8 holds it on
-  more questions at p < 0.05 (exact two-sided paired sign test); met if not
-  contradicted with at least fifty discordant questions; undecided under
-  fifty. S and S/top_k are reported for both settings, as quantities of their
-  own, with no expectation. Consequence: if (1) is met on both meshes, the
-  material half of the A/B is answered on two more mesh kinds and no answer
-  sitting is run for it; if contradicted on a mesh, this ticket records that
-  narrow seeding costs material there, and whether that weighs against the
-  default PHX-1099 set is for review.
+resolution: >
+  Done 2026-11-29 (docs/etappes/seed_count.md). The default moved to
+  k_seeds=1 in PHX-1099; the Cockpit's mesh route and front end took it in
+  this PR. The two items left are answered on two more mesh kinds. The A/B:
+  material, on 2Wiki 610 against 613 (79 / 82, met), on HotpotQA 500 against
+  537 at k_seeds=8 (29 / 66, p = 0.0002, contradicted); answers (PHX-1139), on
+  HotpotQA k_seeds=1 not behind (44.0% against 42.8%), on 2Wiki not behind
+  (48.5% against 50.7%, p = 0.11). S as a quantity of its own: mean S 5.24 /
+  11.79 on 2Wiki and 6.45 / 12.91 on HotpotQA at k_seeds 1 / 8, name anchors
+  included (S / top_k 0.105 / 0.236 and 0.129 / 0.258).
 relates_to:
   - PHX-1042   # degree-hub bias — narrow seeding addresses the same symptom
   - PHX-1045   # founding demo — Beat 1 is where this is most visible
