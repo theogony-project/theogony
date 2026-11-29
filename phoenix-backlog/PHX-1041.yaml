@@ -41,7 +41,34 @@ description: >
 resolution: >
   The two "smallest first" fixes shipped in PR #184 (61caf3c): the EdgeCSR is now held resident on the MeshRuntime and reused until the edge store's mutation generation or pending-delta count changes (`rebuild_csr`, oneiros_tick.py:221-236 — keyed on an O(1) write counter rather than Lance `list_versions`, which was itself O(version count)), and it is built from the Arrow columns `source_id`/`target_id`/`weight`/`frame_consistency` instead of one `Edge.model_validate_json()` per row (`EdgeStore.csr_from_store`, edges.py:768-778); reported at wiki-100k as ~3.4 s cold and <0.01 ms on repeat hits (commit message; no RunReport). The third bullet — the Hot-tier resident CSR + delta buffer of MESH_IMPLEMENTATION.md §"Storage tiers", built by the tick and held across processes — was not implemented, so a one-shot `mesh ask` still pays the cold build.
 remaining: >
-  The third fix bullet, in the YAML's own words: "Longer term: the Hot-tier resident CSR + delta buffer of MESH_IMPLEMENTATION.md §'Storage tiers' — this is the read-side companion to PHX-1037's tick-time incremental CSR." Nothing of it exists: the Oneiros tick does not build or persist a stable CSR (MESH_IMPLEMENTATION.md:84 requires it "Built by Oneiros at the end of each tick"), there is no RAM/GPU-resident CSR artifact outside a single Python process, and the COO delta buffer is never merged into a resident CSR at read time — a pending delta only invalidates the process-local cache and triggers a full rebuild from Lance that excludes it. Consequence still open: any fresh process, `theogony mesh ask` included (src/theogony/mesh/cli.py:516,527), pays the full cold CSR build per query; the shipped cache only amortizes across queries inside one long-lived process. Secondary, per phoenix-backlog/README.md's lifecycle: the YAML still carries no `resolution:` field and no `linked_prs:` for PR #184, and docs/PHOENIX_BACKLOG.md:29 still says "open" and still describes the per-query `load_all_edges()` rebuild as current behaviour.
+  As of 2026-11-29 (origin/main ddee0d3), fix bullets 1 and 2 are in the code.
+  `MeshRuntime.rebuild_csr`
+  (src/theogony/mesh/runtime/oneiros_tick.py:399-414) returns the resident
+  `_csr_cache` while `_csr_cache_fingerprint` (:369-386) is unchanged. That
+  fingerprint has been `(edge_table.version, mutation_generation,
+  delta_pending)` since PHX-1093 (e42833a). `EdgeStore.csr_from_store`
+  (src/theogony/mesh/storage/edges.py:1053-1063) builds from the Arrow columns
+  `source_id`/`target_id`/`weight`/`frame_consistency`. Both are covered by
+  tests/mesh/test_phx_1041_csr_cache.py. Fix bullet 3 is not in the code, in
+  the YAML's words: "the Hot-tier resident CSR + delta buffer of
+  MESH_IMPLEMENTATION.md §'Storage tiers'". The Oneiros tick calls
+  `invalidate_csr_cache()` (oneiros_tick.py:598, 643) and builds or persists
+  no stable CSR, against MESH_IMPLEMENTATION.md:84 ("Built by Oneiros at the
+  end of each tick"). No CSR file is written or read anywhere in src/. The COO
+  delta buffer is not merged into a resident CSR at read time: a pending delta
+  changes the fingerprint and triggers a full rebuild from Lance. Every fresh
+  process that opens a workspace (`MeshRuntime.open(root)`,
+  src/theogony/mesh/cli.py:765, then `retrieve(` at :781) pays the cold build,
+  118 ms on the founding mesh's 94,490 edges (edges.py:899-907, measured
+  2026-08-26). Done when the tick writes a CSR that the next process loads
+  with pending deltas applied, and that load is measured cold against
+  `csr_from_store` on the founding mesh and on mesh-wiki-100k; a recorded null
+  counts. PHX-1037 (open, no YAML) is the tick-side companion. Bookkeeping:
+  docs/PHOENIX_BACKLOG.md:63 still describes the per-query `load_all_edges()`
+  rebuild as current. The `resolution:` field's references
+  (oneiros_tick.py:221-236, edges.py:768-778, "keyed on an O(1) write
+  counter") predate PHX-1093 and should read oneiros_tick.py:369-414 and
+  edges.py:1053-1063.
 linked_prs:
   - "184"
   - "61caf3c"
