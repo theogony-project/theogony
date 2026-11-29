@@ -1,0 +1,50 @@
+id: PHX-1139
+category: evaluation
+priority: medium
+status: in_progress
+generation_target: MESH — retrieval default (k_seeds), answer benchmark
+title: "Narrow seeding costs the HotpotQA material; what it costs in answers is not measured"
+filed_by: Claude Code (2026-11-29, from PHX-1056)
+created_at: 2026-11-29
+description: >
+  PHX-1056's model-free A/B, counted on 2026-11-29 before this ticket: the
+  typed Constellation's material at top_k 50 holds the gold with k_seeds=1
+  (the default since PHX-1099) and with k_seeds=8 on the sampled 1,000
+  questions (seed 0). On data/mesh-2wiki 610 against 613 (79 / 82, p = 0.87),
+  two opposite movements cancelling: on the 521 questions that do not name
+  their answer narrow seeding holds it more often (77 / 24), on the 479 that
+  do less often (2 / 58). On data/mesh-hotpotqa 500 against 537 (29 / 66,
+  p = 0.0002): narrow seeding costs the material there, mostly on the bridge
+  questions (27 / 58). The material is the ceiling, not the answer.
+  The sitting: on each mesh the typed Constellation answered at k_seeds=1 and
+  at k_seeds=8 (scripts/mesh_qa_constellation.py --seeds), deepseek-chat
+  named, no fallback, behind the spend limit, the sampled 1,000 questions,
+  from the snapshot e9e9937 that counted the material
+  (data/run_reports/phx1056/). Written after the material counts and before
+  any answer, each with the figure that contradicts it; tests are the exact
+  two-sided paired sign test on exact match.
+  (1) On HotpotQA, where the wider seeding holds the gold more often, it also
+  answers better: k_seeds=8 ahead of k_seeds=1 at p < 0.05. Contradicted if
+  not.
+  (2) On 2Wiki, where the ceilings are level, narrow seeding does not answer
+  worse: contradicted if k_seeds=8 is ahead at p < 0.05; met if not
+  contradicted with at least fifty discordant questions; undecided under
+  fifty.
+  Consequences, written first. If (1) is met, PHX-1099's default costs
+  answers on HotpotQA, and PHX-1056 and PHX-1099 say so with the figure. The
+  default is not changed here: every measurement of the record is at
+  k_seeds=1, and a switch changes the instrument; it becomes a ticket of its
+  own that names what it would rebase. If (1) is contradicted, the material
+  gap does not reach the answers, and the default stands on this evidence.
+remaining: >
+  The sitting, the verdicts and the etappe.
+acceptance: >
+  The sitting above and an etappe that marks each expectation met,
+  contradicted or undecided by its stated figure, beside the material counts
+  of PHX-1056. A null, recorded, closes it. About 4,000 calls, roughly 0.5 USD.
+relates_to:
+  - PHX-1056   # the material half of this A/B
+  - PHX-1099   # the default
+  - PHX-1090   # the founding-mesh seed sweep
+linked_scripts:
+  - scripts/mesh_qa_constellation.py

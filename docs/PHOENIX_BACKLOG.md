@@ -185,6 +185,7 @@ Each has `migrated_from: PHX-XXXX`.
 | PHX-1027 | PHX-0071 | Mnemosyne — self-reflective backlog auditor | open |
 | PHX-1028 | PHX-0072 | Proteus — twin-agent A/B testing | open |
 | PHX-1029 | PHX-0074 | Iris — the Pantheon Cockpit | open |
+| PHX-1139 | Narrow seeding costs the HotpotQA material; what it costs in answers is not measured | in_progress | medium | PHX-1056's model-free A/B: at k_seeds=1 against 8 the typed Constellation's material holds the gold on 610 against 613 questions on 2Wiki (opposite movements by question type cancelling) and on 500 against 537 on HotpotQA (29 / 66, p = 0.0002). One answer sitting per mesh at both settings, two expectations committed before any answer. YAML: [`PHX-1139.yaml`](../phoenix-backlog/PHX-1139.yaml). |
 
 ### Tickets absorbed into MESH doctrine
 
