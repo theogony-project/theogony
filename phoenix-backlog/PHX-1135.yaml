@@ -1,0 +1,66 @@
+id: PHX-1135
+category: evaluation
+priority: high
+status: in_progress
+generation_target: MESH — answer benchmark (accrual's gain at equal material length, second corpus)
+title: "Accrual's gain at equal material length has been measured on HotpotQA only"
+filed_by: Claude Code (2026-11-29)
+created_at: 2026-11-29
+description: >
+  PHX-1134 separated length from content on HotpotQA: at the accrual
+  material's length the accrual build still led the build without it given as
+  much text in more entities, 47.8% against 45.4% (67 / 43, p = 0.03), and the
+  length bought 1.8 to 2.2 of the sitting's 4.2 points. Its first limit is
+  that it is one corpus, and PHX-1128 showed that a reading of one corpus can
+  be a property of that corpus. On 2WikiMultihopQA the same guards (PHX-1121,
+  named-kept) took the typed Constellation from 47.1% to 53.3% (94 / 32), and
+  PHX-1118 recorded that its material grew but did not count by how much.
+  Every input is on disk: data/mesh-2wiki-off and data/mesh-2wiki-named-kept,
+  PHX-1121's builds, and the harness with PHX-1134's matched arm.
+  The sitting: the sampled 1,000 2Wiki questions (seed 0), deepseek-chat
+  named, no fallback, behind the spend limit; first each build's typed
+  material lengths with no call, then on each build constellation_typed and
+  constellation_typed_matched held to the other build's lengths, from a
+  snapshot of 6244e25 (data/run_reports/phx1135/), with --matched-depth 300
+  because 2Wiki's lengths were not known when this was written.
+  The expectations are PHX-1134's, written before any length, ceiling or
+  answer on 2Wiki was counted, each with the figure that contradicts it.
+  Tests are the exact two-sided paired sign test on exact match over the
+  1,000 questions; "holds" is gold_in_context. "kept" is
+  data/mesh-2wiki-named-kept, "off" data/mesh-2wiki-off; A0 and A1 are
+  constellation_typed on off and kept, B0 is constellation_typed_matched on
+  off held to kept's lengths, B1 the same on kept held to off's lengths.
+  (1) The gain is not the length. A1 is ahead of B0 at p < 0.05.
+  Contradicted if not.
+  (2) Accrued text is worth the entities it displaces. B1 is not behind A0.
+  Contradicted if behind at p < 0.05; met if not contradicted with at least
+  fifty discordant pairs; undecided under fifty.
+  (3) The accrual material holds more at equal length. A1 holds the gold on
+  more of the 1,000 questions than B0. Contradicted if not.
+  Consequences, written first. If (1) is met, the sentences that quote the
+  2Wiki accrual gain (PHX-1118's 48.0% -> 52.9%, PHX-1121's 47.1% -> 53.3%)
+  add that it holds at equal length, with the figure, and the sentences that
+  quote PHX-1134 drop "on HotpotQA only" where they say it. If (1) is
+  contradicted, those 2Wiki sentences add that at equal length the build
+  without accrual, given as much text in more entities, answers as well, with
+  the figure; PHX-1119 gets a dated line that the equal-length evidence then
+  rests on HotpotQA alone, and whether that suffices is for human review.
+remaining: >
+  Everything after the expectations: the lengths (no call), the sitting, the
+  verdicts, the etappe and the corrections they call for.
+acceptance: >
+  The lengths of both builds, the sitting above, and an etappe that marks each
+  expectation met, contradicted or undecided by its stated figure, with the
+  documents corrected by the consequences above. A null or a contradiction,
+  recorded, closes it. About 4,000 calls, roughly 0.5 USD.
+relates_to:
+  - PHX-1134   # the same measurement on HotpotQA
+  - PHX-1121   # the 2Wiki builds and their sitting
+  - PHX-1118   # the 2Wiki accrual gain whose length was not counted
+  - PHX-1119   # the default this is evidence for or against
+linked_docs:
+  - docs/etappes/accrual_equal_length.md
+  - docs/etappes/accrual_guards.md
+  - docs/etappes/description_accrual.md
+linked_scripts:
+  - scripts/mesh_qa_constellation.py
