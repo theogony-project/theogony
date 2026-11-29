@@ -1,0 +1,54 @@
+id: PHX-1142
+category: retrieval
+priority: high
+status: in_progress
+generation_target: src/theogony/mesh/retrieval/retrieve.py (_name_anchor_seeds)
+title: "Name anchors miss names longer than three words or with letters outside A-Z"
+filed_by: Claude Code (2026-11-29, from PHX-1140)
+created_at: 2026-11-29
+description: >
+  PHX-1140's trace (data/run_reports/phx1140/mechanism.json): on the 58 2Wiki
+  questions that name their answer where only the eight-seed material held
+  the gold, the gold is in every case one of the two named entities, and with
+  one seed that entity is no seed and, in 56 of 58, not among the first 400
+  entities. The name anchors read capitalised spans of at most three ASCII
+  words: 38 of the 58 names are longer ("Pirates of the Sky", "Bons Baisers de
+  Hong Kong") and 12 carry letters outside A-Z ("Holm Jolsen" with an o-slash,
+  "Arrete ton cinema" with its accents). retrieve() now takes
+  name_anchor_max_span and name_anchor_unicode, defaulting to the measured
+  path, and scripts/mesh_qa_constellation.py --name-anchor-span and
+  --name-anchor-unicode.
+  The measurement, written before it, each expectation with the figure that
+  contradicts it. "Wide" is name_anchor_max_span=6 with name_anchor_unicode;
+  "narrow" the defaults. The typed Constellation at top_k 50 and k_seeds=1 on
+  the sampled 1,000 questions (seed 0) of data/mesh-2wiki and
+  data/mesh-hotpotqa, from a snapshot of this branch. First with no model
+  call, whether the material holds the gold; then one answer sitting per mesh
+  at both settings, deepseek-chat named, no fallback, behind the spend limit.
+  Exact two-sided paired sign tests.
+  (1) On 2Wiki the wide anchors' material holds the gold on more questions:
+  ahead at p < 0.05. Contradicted if not.
+  (2) On HotpotQA it is not behind: contradicted if behind at p < 0.05; met if
+  not with at least fifty discordant questions; undecided under fifty.
+  (3) On 2Wiki the wide anchors answer better: ahead at p < 0.05.
+  Contradicted if not.
+  (4) On HotpotQA they do not answer worse, by the rule of (2).
+  Consequences, written first. If all four are met, the wide anchors become
+  retrieve()'s default, the record's earlier figures standing as measured at
+  the narrow anchors, and AGENTS.md and llms.txt say from when. Otherwise they
+  stay an option, and the reason is recorded.
+remaining: >
+  The material count, the sitting, the verdicts and the etappe.
+acceptance: >
+  The options with a test, the counts and the sitting above, and an etappe
+  that marks each expectation by its stated figure; the default changed or
+  left by the consequence above. A null counts. About 4,000 calls, roughly
+  0.5 USD.
+relates_to:
+  - PHX-1140   # the lead this follows
+  - PHX-1068   # the name anchors
+  - PHX-1081   # their narrowest-first ordering
+  - PHX-1138   # their one-read lookup, which keeps the wider set cheap
+linked_scripts:
+  - src/theogony/mesh/retrieval/retrieve.py
+  - scripts/mesh_qa_constellation.py

@@ -100,6 +100,17 @@ def main() -> None:
     ap.add_argument("--top-k", type=int, default=DEFAULT_TOP_K, help="entities for the mesh arms")
     ap.add_argument("--passage-k", type=int, default=DEFAULT_PASSAGE_K)
     ap.add_argument("--seeds", type=int, default=None, help="k_seeds for the constellation arm")
+    ap.add_argument(
+        "--name-anchor-span",
+        type=int,
+        default=None,
+        help="longest capitalised span looked up as a name (default 3; PHX-1142)",
+    )
+    ap.add_argument(
+        "--name-anchor-unicode",
+        action="store_true",
+        help="read name-anchor words in any script, not only A-Z (PHX-1142)",
+    )
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument(
         "--spend-limit-usd",
@@ -152,7 +163,11 @@ def main() -> None:
     # A failed call scores as an empty answer, which the summary counts.
     llm = build_named_llm(settings, spend_limit_usd=args.spend_limit_usd)
     k_seeds = args.seeds if args.seeds is not None else DEFAULT_K_SEEDS
-    retrieve_kwargs = {"k_seeds": args.seeds} if args.seeds is not None else {}
+    retrieve_kwargs: dict[str, Any] = {"k_seeds": args.seeds} if args.seeds is not None else {}
+    if args.name_anchor_span is not None:
+        retrieve_kwargs["name_anchor_max_span"] = args.name_anchor_span
+    if args.name_anchor_unicode:
+        retrieve_kwargs["name_anchor_unicode"] = True
     print(
         f"model={settings.llm.provider}/{settings.llm.model_id or '<default>'} mesh={args.root} "
         f"ticks={runtime.tick_count()} questions={len(questions)} arms={','.join(arms)} "
@@ -272,6 +287,8 @@ def main() -> None:
                     "top_k": args.top_k,
                     "passage_k": args.passage_k,
                     "k_seeds": k_seeds,
+                    "name_anchor_span": args.name_anchor_span,
+                    "name_anchor_unicode": args.name_anchor_unicode,
                     "seed": args.seed,
                     # who actually answered, per model (PHX-1123)
                     "answered_by": answered,

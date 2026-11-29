@@ -234,6 +234,8 @@ def _name_anchor_seeds(
     csr: EdgeCSR,
     *,
     max_anchors: int = _MAX_NAME_ANCHORS,
+    max_span: int = 3,
+    unicode_tokens: bool = False,
 ) -> dict[int, float]:
     """Seeds for entities the query names outright.
 
@@ -260,9 +262,15 @@ def _name_anchor_seeds(
     spans and seven at worst. The indices arrived after that sentence was
     written. Cost is no longer the argument; ambiguity is.)
     """
-    tokens = re.findall(r"[A-Za-z][A-Za-z'-]*", query or "")
+    # PHX-1142: the defaults read ASCII words and spans of at most three, which
+    # cannot name "Pirates of the Sky" or "Holm Jølsen"; on the 2Wiki questions
+    # that name their answer, every one of the 58 the one-seed material missed
+    # was such a name, left unanchored. `unicode_tokens` reads letters of any
+    # script and `max_span` longer names; both default to the measured path.
+    pattern = r"[^\W\d_][\w'-]*" if unicode_tokens else r"[A-Za-z][A-Za-z'-]*"
+    tokens = re.findall(pattern, query or "")
     spans: list[str] = []
-    for size in (3, 2, 1):
+    for size in range(max(1, max_span), 0, -1):
         for start in range(len(tokens) - size + 1):
             window = tokens[start : start + size]
             if not window[0][:1].isupper():
@@ -363,6 +371,8 @@ def retrieve(
     frame_threshold: float = 0.0,
     vector_column: str = "semantic_vector",
     name_anchors: bool = True,
+    name_anchor_max_span: int = 3,
+    name_anchor_unicode: bool = False,
     query: str | None = None,
     csr: EdgeCSR | None = None,
     propagator: Propagator | None = None,
@@ -459,7 +469,13 @@ def retrieve(
     )
     if name_anchors and query:
         t_anchor = time.perf_counter()
-        for index, weight in _name_anchor_seeds(runtime, query, csr).items():
+        for index, weight in _name_anchor_seeds(
+            runtime,
+            query,
+            csr,
+            max_span=name_anchor_max_span,
+            unicode_tokens=name_anchor_unicode,
+        ).items():
             seeds[index] = max(seeds.get(index, 0.0), weight)
         timings["name_anchor_ms"] = (time.perf_counter() - t_anchor) * 1000.0
 
