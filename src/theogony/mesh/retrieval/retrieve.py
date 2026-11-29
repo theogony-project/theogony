@@ -290,12 +290,22 @@ def _name_anchor_seeds(
     #
     # Costs one label read per span instead of stopping early: 1.61 ms each,
     # median four spans per gold question and seven at worst, so ~6-11 ms.
+    #
+    # One read of the label index for every span and one hydration, instead of
+    # both per span: 132 reads for eleven questions took 1.74 s, 158 ms a
+    # question (PHX-1138). Each span keeps exactly the nodes a lookup of its
+    # own returned.
+    ids_by_span = runtime.nodes.label_matches(spans, limit=32)
+    hydrated = runtime.nodes.get_consolidated_many(
+        {node_id for ids in ids_by_span.values() for node_id in ids}
+    )
     matches: list[tuple[int, int, str, list[int]]] = []
     for order, span in enumerate(spans):
         indices = [
             index
-            for node in runtime.nodes.find_consolidated_by_labels([span], limit=32)
-            if not node.is_source_anchor
+            for node_id in ids_by_span[span]
+            if (node := hydrated.get(node_id)) is not None
+            and not node.is_source_anchor
             and (index := csr.id_to_index.get(str(node.id))) is not None
         ]
         if indices:

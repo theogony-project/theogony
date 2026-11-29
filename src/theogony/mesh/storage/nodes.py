@@ -15,7 +15,7 @@ import contextlib
 import json
 import re
 import threading
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -773,6 +773,44 @@ class MeshNodeStore:
 
         hydrated = self.get_consolidated_many(ordered_ids)
         return [hydrated[nid] for nid in ordered_ids if nid in hydrated]
+
+    def label_matches(self, labels: Sequence[str], *, limit: int = 32) -> dict[str, list[str]]:
+        """For each label, the node ids ``find_consolidated_by_labels([label],
+        limit=limit)`` returns, in its order, from one read of the label index
+        (PHX-1138).
+
+        That method reads the index once per label, stopping at ``limit`` rows,
+        and hydrates the nodes in a second query per call; the name-anchor
+        seeding called it once per capitalised span, about twelve times per
+        question. Here every label's rows come from one ``IN`` read, each
+        label's first ``limit`` rows are kept in the order the read returns
+        them and deduplicated, and nothing is hydrated: the caller decides what
+        it needs. This is per label, so the truncation a combined read changed
+        in ``find_consolidated_by_labels`` (a generic tag crowding out the
+        others under one shared limit) does not arise.
+        """
+        normalized = {label: _normalize_label(label) for label in labels}
+        wanted = sorted({n for n in normalized.values() if n})
+        if not wanted or limit <= 0:
+            return {label: [] for label in labels}
+        rows = (
+            self.consolidated_label_index.search()
+            .where(f"label IN {sql_in(wanted)}")
+            .select(["label", "node_id"])
+            .limit(1_000_000_000)
+            .to_list()
+        )
+        by_label: dict[str, list[str]] = {}
+        for row in rows:
+            by_label.setdefault(str(row["label"]), []).append(str(row["node_id"]))
+        out: dict[str, list[str]] = {}
+        for label, norm in normalized.items():
+            ids: list[str] = []
+            for node_id in by_label.get(norm, [])[:limit]:
+                if node_id not in ids:
+                    ids.append(node_id)
+            out[label] = ids
+        return out
 
     def search_consolidated_by_vector(
         self,
