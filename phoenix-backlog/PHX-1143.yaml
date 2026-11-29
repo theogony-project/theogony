@@ -1,0 +1,51 @@
+id: PHX-1143
+category: retrieval
+priority: high
+status: in_progress
+generation_target: src/theogony/mesh/retrieval/retrieve.py (the name-anchor default)
+title: "The wider name anchors need a confirmation the sparse-change rule can decide"
+filed_by: Claude Code (2026-11-29, from PHX-1142)
+created_at: 2026-11-29
+description: >
+  PHX-1142 measured name anchors over spans of up to six words in any script
+  against the defaults. On 2Wiki the material held the gold on 56 more
+  questions with none lost, and the answers gained 64 / 26. On HotpotQA the
+  change reached 7 questions in material and 25 in answers, so both
+  expectations that asked for fifty discordant questions are undecided, and
+  the default stayed. The gain was measured on the sample whose losses had
+  suggested the change. This ticket measures it again on a fresh sample, with
+  expectations written for a change that reaches few questions.
+  The sitting: a different 1,000 questions of each mesh (sampling seed 1),
+  the typed Constellation at k_seeds=1 and top_k 50, narrow against wide
+  (name_anchor_max_span=6, name_anchor_unicode), from the snapshot of
+  PHX-1142 (data/run_reports/phx1142/code-15ddbb7); first the material with
+  no model call, then one answer sitting per mesh, deepseek-chat named, no
+  fallback, behind the spend limit. Written before any count, each with the
+  figure that contradicts it; sign tests exact, two-sided, paired.
+  (1) On 2Wiki the wide anchors' material holds the gold on more questions,
+  ahead at p < 0.05. Contradicted if not.
+  (2) On each mesh the wide anchors cost the material on at most 10 of the
+  1,000 questions (narrow holds the gold, wide does not). Contradicted by 11
+  or more on either mesh.
+  (3) On 2Wiki the wide anchors answer better, ahead at p < 0.05. Contradicted
+  if not.
+  (4) On each mesh the wide anchors answer worse on at most 10 more questions
+  than they answer better (worse minus better at most 10). Contradicted by 11
+  or more on either mesh.
+  Consequences, written first. If all four are met, the wide anchors become
+  retrieve()'s default (name_anchor_max_span=6, name_anchor_unicode=True),
+  with the record's earlier figures standing as measured at the narrow
+  anchors, and AGENTS.md and llms.txt say from when. If any is contradicted,
+  they stay an option, and this ticket says which and why.
+remaining: >
+  The counts, the sitting, the verdicts, the etappe and the default.
+acceptance: >
+  The counts and the sitting above, an etappe that marks each expectation by
+  its stated figure, and the default changed or left by the consequence. A
+  null counts. About 4,000 calls, roughly 0.3 USD.
+relates_to:
+  - PHX-1142   # the first measurement
+  - PHX-1140   # the lead
+linked_scripts:
+  - src/theogony/mesh/retrieval/retrieve.py
+  - scripts/mesh_qa_constellation.py
