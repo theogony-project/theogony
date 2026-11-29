@@ -108,6 +108,10 @@ class QAAnswerResult:
     #: The question's reasoning type as the dataset labels it, None where it
     #: labels none; the answers are read by it (PHX-1127).
     question_type: str | None = None
+    #: Characters of material the arm read; None on rows written before PHX-1134.
+    material_chars: int | None = None
+    #: Entities the matched arm showed (PHX-1134); None on every other arm.
+    entities_shown: int | None = None
 
 
 def build_context(passages: list[QAPassage], indices: list[int], *, top_k: int) -> str:

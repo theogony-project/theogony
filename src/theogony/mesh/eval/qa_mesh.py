@@ -63,7 +63,7 @@ from theogony.mesh.ingestion.replay import (
     reading_key,
     replay_text,
 )
-from theogony.mesh.retrieval.constellation import render_constellation
+from theogony.mesh.retrieval.constellation import Constellation, render_constellation
 from theogony.mesh.retrieval.defaults import DEFAULT_TOP_K
 from theogony.mesh.retrieval.retrieve import RetrievalResult, retrieve
 from theogony.mesh.runtime.contradiction import MENTION_CONTEXTS
@@ -84,8 +84,19 @@ FAIRNESS_ARMS = ("passages_yn", "passages_long", "passages_long_yn")
 # the answer it scored below the model with no material at all, 4 / 18 on 2Wiki
 # and 18 / 42 on HotpotQA. `_prior` suffixes the variant onto an arm, after `_yn`.
 PRIOR_ARMS = ("passages_prior", "constellation_typed_prior", "constellation_sources_yn_prior")
-ALL_ARMS = QA_ARMS + EXTRA_ARMS + FAIRNESS_ARMS + PRIOR_ARMS
+# The typed Constellation held to a length given per question (PHX-1134): with
+# accrual its material was 76% longer on HotpotQA (PHX-1133), so what it reads
+# and how much it reads were not told apart. The entity list is cut or extended
+# in its ranking order until the material is nearest the target, which is the
+# same question's material on another build (`length_targets`); a description
+# is never cut, so what accrual wrote stays whole where it is shown.
+MATCHED_ARMS = ("constellation_typed_matched",)
+ALL_ARMS = QA_ARMS + EXTRA_ARMS + FAIRNESS_ARMS + PRIOR_ARMS + MATCHED_ARMS
 DEFAULT_PASSAGE_K = 5
+# How deep the matched arm retrieves when its target is longer than the
+# material at `top_k`. On the HotpotQA mesh without accrual 200 entities render
+# about 19,000 characters, against a longest target of 20,835.
+DEFAULT_MATCHED_DEPTH = 200
 # The comparisons a run is read by, (arm, baseline): what the edges add, what
 # the rendering is worth against plain retrieval and against the prior, and the
 # two repairs. Here and not in the script, so that a finished run is re-read
@@ -120,6 +131,8 @@ QA_PAIRS: tuple[tuple[str, str], ...] = (
     ("constellation_sources_yn", "closed_book"),
     ("constellation_typed_prior", "closed_book"),
     ("constellation_sources_yn_prior", "closed_book"),
+    # PHX-1134
+    ("constellation_typed_matched", "constellation_typed"),
 )
 
 # ---------------------------------------------------------------------------
@@ -415,6 +428,48 @@ def sources_text(
     return text, len(hits)
 
 
+def constellation_prefix(constellation: Constellation, n: int) -> Constellation:
+    """The Constellation with only its first `n` entities, in its own ranking
+    order, the source anchors it carries, and the edges among what is kept.
+
+    Edge order is the Constellation's; an edge is dropped only when an endpoint
+    is. So the prefix of all entities is the Constellation itself, rendered byte
+    for byte the same (PHX-1134).
+    """
+    content = [node.node_id for node in constellation.nodes if not node.is_source_anchor]
+    kept = set(content[: max(0, n)]) | {
+        node.node_id for node in constellation.nodes if node.is_source_anchor
+    }
+    return constellation.model_copy(
+        update={
+            "nodes": [node for node in constellation.nodes if node.node_id in kept],
+            "edges": [
+                e for e in constellation.edges if e.source_id in kept and e.target_id in kept
+            ],
+        }
+    )
+
+
+def fit_to_length(constellation: Constellation, target: int) -> tuple[str, int]:
+    """The typed rendering of the entity prefix whose length is nearest `target`
+    characters, and how many entities it shows; a tie goes to fewer entities.
+
+    At least one entity is shown when the Constellation has one. Every prefix is
+    rendered and compared rather than the scan stopped at the first one past the
+    target: the relation list is capped at 120 lines, so a longer prefix is not
+    guaranteed a longer rendering.
+    """
+    count = sum(1 for node in constellation.nodes if not node.is_source_anchor)
+    best_text = render_constellation(constellation_prefix(constellation, 0), typed_only=True)
+    best_n, best_gap = 0, abs(len(best_text) - target)
+    for n in range(1, count + 1):
+        text = render_constellation(constellation_prefix(constellation, n), typed_only=True)
+        gap = abs(len(text) - target)
+        if best_n == 0 or gap < best_gap:
+            best_text, best_n, best_gap = text, n, gap
+    return best_text, best_n
+
+
 @dataclass
 class QAJob:
     result: QAAnswerResult
@@ -435,6 +490,8 @@ def build_qa_jobs(
     passage_k: int = DEFAULT_PASSAGE_K,
     long_passage_k: int | None = None,
     source_index: SourceIndex | None = None,
+    length_targets: Mapping[str, int] | None = None,
+    matched_depth: int = DEFAULT_MATCHED_DEPTH,
     **retrieve_kwargs: Any,
 ) -> list[QAJob]:
     """Every (question, arm) prompt, contexts built once.
@@ -448,7 +505,11 @@ def build_qa_jobs(
     to the system prompt and nothing else changed (PHX-1113); one ending in
     ``_prior`` lets the model answer from its own knowledge where the material
     is silent (PHX-1132). ``passages_long`` reads ``long_passage_k`` passages
-    (PHX-1131).
+    (PHX-1131). ``constellation_typed_matched`` is the typed Constellation with
+    its entity list cut or extended to the length ``length_targets`` gives the
+    question (question id -> characters of material), from the Constellation at
+    ``top_k`` when the target is no longer than it and from one retrieved at
+    ``matched_depth`` when it is (PHX-1134).
     """
     unknown = [a for a in arms if a not in ALL_ARMS]
     if unknown:
@@ -461,6 +522,16 @@ def build_qa_jobs(
         if source_index is None:
             raise ValueError("the sources arms need a SourceIndex (SourceIndex.from_runtime)")
         source_index.check_passages(passages)
+    if any(a in MATCHED_ARMS for a in arms):
+        if length_targets is None:
+            raise ValueError("the matched arm needs length_targets (question id -> characters)")
+        missing = [q.qid for q in questions if q.qid not in length_targets]
+        if missing:
+            raise ValueError(
+                f"no length target for {len(missing)} question(s), e.g. {missing[0]!r}"
+            )
+        if matched_depth < top_k:
+            raise ValueError(f"matched_depth must be at least top_k ({top_k}), not {matched_depth}")
     jobs: list[QAJob] = []
     for q in questions:
         vector = list(embed(q.question))
@@ -483,8 +554,24 @@ def build_qa_jobs(
                 )
             return retrieved
 
+        deep: RetrievalResult | None = None
+
+        def deeper(question: str = q.question, vec: list[float] = vector) -> RetrievalResult:
+            nonlocal deep
+            if deep is None:
+                deep = retrieve(
+                    runtime,
+                    vec,
+                    query=question,
+                    top_k=matched_depth,
+                    record_firing=False,
+                    **retrieve_kwargs,
+                )
+            return deep
+
         for arm in arms:
             attached: int | None = None
+            shown: int | None = None
             base = base_arm(arm)
             system = system_prompt(arm)
             if base == "closed_book":
@@ -514,6 +601,19 @@ def build_qa_jobs(
                     context, attached = sources_text(
                         once().constellation, passages, source_index, passage_k
                     )
+                elif base == "constellation_typed_matched":
+                    assert length_targets is not None  # checked above
+                    target = int(length_targets[q.qid])
+                    full = once().constellation
+                    # Cut from the Constellation the typed arm reads, so a shorter
+                    # material is a prefix of that arm's; extend from a deeper one,
+                    # whose ties may rank in another order (torch.topk).
+                    source = (
+                        full
+                        if target <= len(render_constellation(full, typed_only=True))
+                        else deeper().constellation
+                    )
+                    context, shown = fit_to_length(source, target)
                 else:  # pragma: no cover - ALL_ARMS is checked above
                     raise ValueError(f"unknown arm {arm!r}")
                 prompt = f"Material:\n{context}\n\nQuestion: {q.question}"
@@ -528,6 +628,8 @@ def build_qa_jobs(
                         gold_in_context=bool(context) and _contains_any(context, golds),
                         attached_passages=attached,
                         question_type=q.question_type,
+                        material_chars=len(context),
+                        entities_shown=shown,
                     ),
                     system=system,
                     prompt=prompt,
@@ -562,7 +664,24 @@ def prompt_sizes(jobs: Sequence[QAJob]) -> dict[str, dict[str, float]]:
         ]
         if attached:
             row["mean_attached_passages"] = float(np.mean(attached))
+        material = [j.result.material_chars for j in mine if j.result.material_chars is not None]
+        if material:
+            row["mean_material_chars"] = float(np.mean(material))
+        shown = [j.result.entities_shown for j in mine if j.result.entities_shown is not None]
+        if shown:
+            row["mean_entities_shown"] = float(np.mean(shown))
         out[arm] = row
+    return out
+
+
+def material_lengths(jobs: Sequence[QAJob]) -> dict[str, dict[str, int]]:
+    """Per arm, question id -> characters of material: the targets a matched arm
+    on another build is held to (PHX-1134)."""
+    out: dict[str, dict[str, int]] = {}
+    for job in jobs:
+        chars = job.result.material_chars
+        if chars is not None:
+            out.setdefault(job.result.arm, {})[job.result.qid] = chars
     return out
 
 
@@ -640,6 +759,8 @@ async def answer_qa_set(
     concurrency: int = 8,
     max_output_tokens: int = 48,
     source_index: SourceIndex | None = None,
+    length_targets: Mapping[str, int] | None = None,
+    matched_depth: int = DEFAULT_MATCHED_DEPTH,
     **retrieve_kwargs: Any,
 ) -> list[QAAnswerResult]:
     """Ask every question once per arm, concurrently, and score EM / F1.
@@ -661,6 +782,8 @@ async def answer_qa_set(
         passage_k=passage_k,
         long_passage_k=long_passage_k,
         source_index=source_index,
+        length_targets=length_targets,
+        matched_depth=matched_depth,
         **retrieve_kwargs,
     )
     semaphore = asyncio.Semaphore(max(1, concurrency))
@@ -970,6 +1093,8 @@ def results_from_run(
             gold_in_context=a["gold_in_context"],
             attached_passages=a.get("attached_passages"),
             model=a.get("model"),
+            material_chars=a.get("material_chars"),
+            entities_shown=a.get("entities_shown"),
             question_type=a.get("question_type") or types.get(str(a["qid"])),
         )
         for a in run["answers"]
@@ -1046,9 +1171,11 @@ def paired_qa(
 __all__ = [
     "ALL_ARMS",
     "BY_TYPE_TABLES",
+    "DEFAULT_MATCHED_DEPTH",
     "DEFAULT_PASSAGE_K",
     "EXTRA_ARMS",
     "FAIRNESS_ARMS",
+    "MATCHED_ARMS",
     "PRIOR_ARMS",
     "QA_ARMS",
     "QA_PAIRS",
@@ -1060,11 +1187,13 @@ __all__ = [
     "answer_qa_set",
     "base_arm",
     "build_qa_jobs",
+    "constellation_prefix",
     "by_type_lines",
     "by_type_report",
     "ingest_cached_readings",
     "load_readings",
     "matched_passage_k",
+    "material_lengths",
     "nearest_passages",
     "pair_by_type_lines",
     "paired_by_found",
@@ -1082,6 +1211,7 @@ __all__ = [
     "sources_text",
     "summarise_by_kind",
     "summarise_by_type",
+    "fit_to_length",
     "system_prompt",
     "unit_rows",
 ]
