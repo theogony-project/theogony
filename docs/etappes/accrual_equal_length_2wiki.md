@@ -21,12 +21,14 @@
 >
 > The length bought 2.2 of the sitting's 4.1 points whichever build is held
 > fixed, significant on both builds (47 / 25, 50 / 28). The content's 1.9 is
-> not significant on either path. The material is 60% longer with accrual on
-> 2Wiki (5,020 → 8,044 characters), which PHX-1118 had not counted.
+> not significant on either path. The guarded build's material is 60% longer than the build
+> without accrual (5,020 → 8,044 characters); PHX-1118's unguarded build is
+> still not counted.
 > *Limits.* One sitting; the direction is HotpotQA's, the size is not told
-> apart from chance. The run-to-run floor is wider on 2Wiki than on HotpotQA:
-> the arm without accrual answered 27 / 9 better than in PHX-1121's sitting,
-> on the same ceilings. *Decision.* By the consequence written first:
+> apart from chance. Between sittings the arm without accrual answered 27 / 9
+> better than in PHX-1121's sitting on the same ceilings, the accrual arm
+> 19 / 22; whether 2Wiki's run-to-run floor is wider than HotpotQA's is not
+> decided. *Decision.* By the consequence written first:
 > - the sentences that quote the 2Wiki accrual gain now add that at equal
 >   length it is not told apart from as much text in more entities;
 > - PHX-1119 records that the equal-length evidence rests on HotpotQA alone;
@@ -160,14 +162,14 @@ The typed arms were answered again, and against PHX-1121's sitting of
 
 Both hold the answer on exactly the same questions as in that sitting.
 PHX-1121's +6.2 therefore comes back as +4.1, and the difference lies in the
-arm without accrual, not in the accrual build. On HotpotQA the same two
-comparisons gave 12 / 16 and 9 / 13 (PHX-1134).
+arm without accrual, not in the accrual build. On HotpotQA the same two comparisons gave 9 / 13 (A1) and 12 / 16 (A0)
+(PHX-1134).
 
 Two readings fit that, and this sitting cannot tell them apart:
 - the model behind the name answered a little differently on 2Wiki this
   morning;
-- a 27 / 9 split happened by chance among the four run-to-run comparisons
-  made so far.
+- a 27 / 9 split happened by chance among the four typed-arm comparisons
+  between sittings in PHX-1134 and PHX-1135.
 
 Either way, a difference between two sittings on 2Wiki needs more than the
 few dozen discordant pairs it took on HotpotQA. The verdicts above pair arms
@@ -185,8 +187,9 @@ within this sitting.
 | (3) ceiling A1 vs B0 | 569 vs 549, met | 648 vs 654, **contradicted** |
 | typed arms run to run | 12 / 16; 9 / 13 | 27 / 9; 19 / 22 |
 
-The content's lead points the same way on both corpora and is of about the
-same size. It clears p < 0.05 on HotpotQA and not on 2Wiki, where the
+In exact match the content's lead points the same way on
+both corpora and is of about the same size; in holding the answer it points
+the other way on 2Wiki (648 against 654). It clears p < 0.05 on HotpotQA and not on 2Wiki, where the
 discordant pairs are more and the lead slightly smaller. Pooling the two
 corpora was not an expectation, and it is not done here.
 
@@ -199,21 +202,33 @@ corpora was not an expectation, and it is not done here.
   - for PHX-1118's unguarded 48.0% → 52.9%, as measured on the guarded build.
 
   That covers README.md, AGENTS.md, llms.txt, `docs/AGENT_SELF_INTEREST.md`,
-  the catalogue, CHANGELOG, the etappes index, PHX-1118's and PHX-1121's
-  etappes, PHX-1121's resolution and PHX-1119.
+  the catalogue, CHANGELOG, the etappes index, the etappes of PHX-1118,
+  PHX-1120, PHX-1121 and PHX-1133, the resolutions of PHX-1118, PHX-1121 and
+  PHX-1133, and PHX-1119.
 - PHX-1119 gets a dated line: the equal-length evidence for the default rests
   on HotpotQA alone (PHX-1134). Whether that suffices is for human review.
-- The sentences that quote PHX-1134 add that it was not replicated on 2Wiki.
+- Beyond the committed consequence, the sentences that quote PHX-1134 in
+  README.md, AGENTS.md, llms.txt, `docs/AGENT_SELF_INTEREST.md`, CHANGELOG's
+  PHX-1134 entry, the catalogue's PHX-1119 and PHX-1134 rows, the etappes
+  index's PHX-1134 row and PHX-1134's etappe add that its equal-length test
+  was not met on 2Wiki.
+- PHX-1119 now waits on that human decision before an agent can finish it:
+  its acceptance and its row in AGENTS.md say so.
 
 ## Limits
 
 - **One sitting, two runs.** Two runs 30 minutes apart, the second started
   by hand after a failed preflight. The arms are paired within each run; the
   cross-build pairs span the two runs.
-- **The floor.** A0's 27 / 9 against its earlier sitting is larger than every
-  run-to-run comparison before it. The cross-build cells of this sitting
-  (A1 against A0 or B0) pair answers from two runs, and could carry some of
-  the same between-run drift.
+- **The floor.** A0's 27 / 9 against its earlier sitting is the largest of
+  those four. Between September and October the 2Wiki passages arm moved
+  more (62 / 38 over the whole set, PHX-1127), which PHX-1110 had put down to
+  the model behind the name. The cross-build cells of this sitting (A1 against A0 or B0, and B1
+  against A0) pair answers from two runs, and could carry some of the same
+  between-run drift. Both content cells are among them, while both length
+  cells (B0 vs A0, A1 vs B1) pair arms within one run: a shift between the
+  runs would fall on the content comparisons only, the ones that came out
+  not significant.
 - **Equal length is not equal everything**, as in PHX-1134. The matched arm
   moves the entity count, and content includes the retrieval change accrual
   makes by re-embedding the semantic vector.

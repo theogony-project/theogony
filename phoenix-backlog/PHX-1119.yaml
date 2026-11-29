@@ -43,8 +43,7 @@ description: >
   whether that suffices is for human review
   (docs/etappes/accrual_equal_length_2wiki.md).
 acceptance: >
-  After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards
-  passed on both corpora): MeshParagraphReader, replay_text and
+  After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards passed on both corpora), and a human decision on whether the equal-length evidence of HotpotQA alone suffices (PHX-1135): MeshParagraphReader, replay_text and
   ingest_cached_readings default to accrue_descriptions=True with both guards
   (accrue_unnamed=False, revise_identity_vector=False); `theogony mesh demo` rebuilt from the bundled
   readings and its node, edge and relation counts in AGENTS.md, README.md,
