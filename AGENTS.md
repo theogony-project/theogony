@@ -32,7 +32,6 @@ Tickets chosen because an agent can finish them alone: each names its instrument
 
 | Ticket | What | Done when |
 |---|---|---|
-| [`PHX-1122`](phoenix-backlog/PHX-1122.yaml) | The linker's naming guard lets a mention onto a node that does not bear its name: an estimated 15% of the 2Wiki mesh's mentions (60 of a sample of 400, all of them links to an existing node), wrong in 45 of the 54 the two judges agree on | the PHX-1120 audit on a rebuilt mesh finds fewer wrong placements without fragmenting the right ones, and the answer arms say what it costs or gains; a recorded null counts |
 
 The full queue is [`docs/PHOENIX_BACKLOG.md`](docs/PHOENIX_BACKLOG.md). How a contribution lands: a branch, one issue, the four commands of contract 5 green, a PR whose body says what was measured and how to re-run it. A human merges; make that the only thing left for them to do.
 

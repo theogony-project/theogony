@@ -56,6 +56,17 @@ description: >
   only in the description fields and the revision audit rows: mention edges,
   mentioned nodes and the top in-degree list are the same
   (data/run_reports/phx1119/controls_{before,after}.json).
+  2026-11-30, at the merge of PHX-1122: the reader holds two name keys
+  that fold differently. kadmos_v2.name_key, which decides whether a
+  re-mention accrues (PHX-1121, the guard this default ships), drops a
+  possessive 's and the accents, turns the vowel signs of scripts such as
+  Devanagari into spaces ("सीता" becomes "स त") and reads "U.S." as
+  "u s"; concept_resolver.name_key, which decides a link under PHX-1122's
+  names guard, keeps the possessive and the marks of scripts other than
+  Latin, Greek and Cyrillic and reads "U.S." as "US". Each is the one its
+  measurement ran with. The names guard stays a switch beside v2, so the
+  two keys meet only in a build that turns it on; a default that ships the
+  names guard is the moment to make them one.
 acceptance: >
   After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards passed on both corpora); the human decision PHX-1135 asked for was taken on 2026-11-29 (HotpotQA's equal-length evidence suffices): MeshParagraphReader, replay_text and
   ingest_cached_readings default to accrue_descriptions=True with both guards
@@ -98,6 +109,7 @@ relates_to:
   - PHX-1121   # the guards this carries forward
   - PHX-1133   # the same guards on a second corpus
   - PHX-1112   # the demo whose recorded numbers move
+  - PHX-1122   # the names guard, whose name key differs from accrual's
 linked_docs:
   - docs/etappes/description_accrual.md
   - docs/etappes/accrual_guards.md
