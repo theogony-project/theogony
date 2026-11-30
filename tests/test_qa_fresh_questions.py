@@ -1,0 +1,103 @@
+"""PHX-1144: unseen questions drawn from a release, in the layout load_dataset reads.
+
+The HippoRAG_v2 files hold exactly the 1,000 questions every measurement read,
+so PHX-1143's "fresh sample" was the same sample. The draw must refuse a release
+that does not contain the excluded questions, never return one of them, and
+write files the benchmark loader reads unchanged.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from theogony.mesh.eval.qa_datasets import load_dataset
+
+_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "qa_fresh_questions.py"
+_spec = importlib.util.spec_from_file_location("qa_fresh_questions", _SCRIPT)
+assert _spec is not None and _spec.loader is not None
+fresh = importlib.util.module_from_spec(_spec)
+sys.modules["qa_fresh_questions"] = fresh
+_spec.loader.exec_module(fresh)
+
+
+def _row(i: int, *, columnar: bool = False) -> dict:
+    titles = [f"Film {i}", f"Director {i}", f"Other {i}"]
+    sentences = [
+        [f"Film {i} is a film.", "It came out in 1990."],
+        [f"Director {i} was born."],
+        ["Noise."],
+    ]
+    context: object = (
+        {"title": titles, "sentences": sentences}
+        if columnar
+        else [[t, s] for t, s in zip(titles, sentences, strict=True)]
+    )
+    facts: object = (
+        {"title": [titles[0], titles[1]], "sent_id": [1, 0]}
+        if columnar
+        else [[titles[0], 1], [titles[1], 0]]
+    )
+    return {
+        "_id": f"q{i:03d}",
+        "type": "comparison" if i % 2 else "compositional",
+        "question": f"When did Film {i} come out?",
+        "answer": "1990",
+        "context": context,
+        "supporting_facts": facts,
+    }
+
+
+def test_the_draw_never_returns_an_excluded_question() -> None:
+    release = [_row(i) for i in range(40)]
+    excluded = release[:30]
+    drawn = fresh.draw(release, excluded, n=8, seed=1144)
+    assert len(drawn) == 8
+    assert not {r["_id"] for r in drawn} & {r["_id"] for r in excluded}
+    assert drawn == fresh.draw(list(reversed(release)), excluded, n=8, seed=1144)
+
+
+def test_a_release_missing_an_excluded_question_is_refused() -> None:
+    release = [_row(i) for i in range(10)]
+    with pytest.raises(SystemExit, match="not in the release"):
+        fresh.draw(release, [_row(99)], n=2, seed=0)
+
+
+def test_the_same_question_under_another_id_is_excluded_too() -> None:
+    release = [_row(i) for i in range(5)]
+    twin = dict(_row(0), _id="other-id")
+    drawn = fresh.draw(release + [twin], [release[0]], n=4, seed=0)
+    assert all(r["question"] != release[0]["question"] for r in drawn)
+
+
+def test_columnar_rows_come_out_in_the_list_layout() -> None:
+    row = fresh.normalised(_row(3, columnar=True))
+    assert row["context"][0] == ["Film 3", ["Film 3 is a film.", "It came out in 1990."]]
+    assert row["supporting_facts"] == [["Film 3", 1], ["Director 3", 0]]
+
+
+def test_the_written_files_load_as_a_benchmark(tmp_path: Path) -> None:
+    release = [_row(i) for i in range(20)]
+    drawn = fresh.draw(release, release[:10], n=6, seed=7)
+    corpus = fresh.corpus_of(drawn, fresh.JOIN["2wikimultihopqa"])
+    (tmp_path / "2wikimultihopqa.json").write_text(json.dumps(drawn), encoding="utf-8")
+    (tmp_path / "2wikimultihopqa_corpus.json").write_text(json.dumps(corpus), encoding="utf-8")
+
+    data = load_dataset("2wikimultihopqa", tmp_path)
+
+    assert len(data.questions) == 6
+    assert data.gold_coverage == 1.0
+    first = drawn[0]
+    film = next(p for p in data.passages if p.title == first["context"][0][0])
+    assert film.text == " ".join(first["context"][0][1])
+
+
+def test_the_join_check_reads_the_reference_corpus() -> None:
+    release = [_row(i) for i in range(4)]
+    reference = fresh.corpus_of(release, " ")
+    assert fresh.join_check(release, release, reference, " ") == 1.0
+    assert fresh.join_check(release, release, reference, "") < 1.0

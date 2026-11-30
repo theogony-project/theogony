@@ -1,0 +1,89 @@
+id: PHX-1144
+category: evaluation
+priority: medium
+status: in_progress
+generation_target: MESH — retrieval seeding (name anchors), answer benchmark on unseen questions
+title: "The wider name anchors on questions no measurement has seen"
+filed_by: Claude Code (2026-11-29, from PHX-1143)
+created_at: 2026-11-29
+description: >
+  PHX-1143's fresh sample was not one: the cached 2Wiki and HotpotQA sets
+  hold exactly the 1,000 questions their meshes were read for, and they are
+  the whole of the HippoRAG_v2 release files, so no other sampling seed can
+  give other questions. PHX-1142's wide anchors (spans of six words, any
+  script) and PHX-1145's raw spans (up to 14 tokens, looked up as the
+  question wrote them) have been measured only on those questions, the ones
+  whose losses suggested the change (PHX-1140).
+  The instrument, built 2026-11-30: scripts/qa_fresh_questions.py draws
+  questions from the datasets' own dev releases minus the 1,000, in the
+  HippoRAG_v2 layout (the union of the drawn questions' context paragraphs,
+  joined as HippoRAG_v2 joined them), and refuses a release that does not
+  hold all 1,000 excluded questions or a join that does not reproduce
+  HippoRAG_v2's corpus text; notebooks/phx1144_fresh_questions.ipynb runs the
+  sitting on Google Colab, where the downloads do not go over the
+  maintainer's metered connection, and notebooks/phx1144_verdicts.py applies
+  the rules below. A run at four questions on the laptop (draw, read, replay,
+  answer) went through on 2026-11-30 for 0.02 USD.
+  The sitting: 600 unseen 2Wiki questions (from the 2WikiMultihopQA dev set)
+  and 300 unseen HotpotQA ones (from hotpot_dev_distractor_v1), drawn with
+  seed 1144; their passages read with deepseek-chat (no fallback, behind the
+  spend limit, the reader of the record) and replayed into a new mesh per
+  dataset with the shipped defaults, so with accrual and both guards
+  (PHX-1119), where the record's meshes were built without it. On each mesh
+  the typed Constellation at top_k 50 and k_seeds=1 answers three times: n,
+  the narrow anchors (the default); w6, PHX-1142's wide anchors
+  (--name-anchor-span 6 --name-anchor-unicode); r14, PHX-1145's raw spans
+  (--name-anchor-span 14 --name-anchor-unicode --name-anchor-raw-spans).
+  deepseek-chat named, no fallback, behind the spend limit; SQuAD exact
+  match; the exact two-sided paired sign test; the material is each run's
+  gold_in_context. The behind-the-name model may differ from the record's
+  sittings (PHX-1125); every comparison below is within this sitting. A run
+  with any failed call gets no verdict. Bounds are the record's 1% of
+  questions in material (PHX-1143: ten of 1,000), and in answers about two
+  standard deviations of re-asking noise at these sizes. Written before any
+  question is drawn, read or answered, each with the figure that contradicts
+  it (PHX-1143's four, scaled, and two for PHX-1145's form):
+  (1) On 2Wiki, w6's material holds the gold on more questions than n's:
+  ahead at p < 0.05. Contradicted if not.
+  (2) On each mesh, w6 costs the material on at most 1% of the questions
+  (n holds the gold, w6 does not): at most 6 on 2Wiki, 3 on HotpotQA.
+  Contradicted by more on either.
+  (3) On 2Wiki, w6 answers better than n: ahead at p < 0.05. Contradicted if
+  not.
+  (4) On each mesh, w6 answers worse than n on at most 9 (2Wiki) or 6
+  (HotpotQA) more questions than it answers better. Contradicted by more on
+  either.
+  (5) On each mesh, r14 costs the material against w6 on at most 1% of the
+  questions: 6 and 3. Contradicted by more on either.
+  (6) On each mesh, r14 answers worse than w6 on at most 9 or 6 more
+  questions than better. Contradicted by more on either.
+  Consequences, written first. If (1) to (4) are met, the wide anchors
+  become retrieve()'s default, in r14's form if (5) and (6) are met too and
+  in w6's otherwise, in a change of its own that names the date from which
+  the record's figures are at the new anchors (AGENTS.md, llms.txt); the
+  earlier figures stand as measured at the narrow ones, and PHX-1140's
+  set-aside of a seeding by question form stands. If any of (1) to (4) is
+  contradicted, the anchors stay narrow, both forms stay options, this
+  ticket says which expectation failed, and PHX-1140's set-aside reopens. A
+  sitting cut short (a spend limit, a disconnected runtime, a failed call)
+  decides nothing and is resumed or reported as such.
+remaining: >
+  The sitting on Colab (the maintainer runs the notebook with a DeepSeek key
+  as a Colab secret), the results copied back, the verdicts, the etappe.
+acceptance: >
+  PHX-1143's four expectations on unseen questions, and PHX-1145's form
+  beside them, each marked met, contradicted or undecided by its stated
+  figure in an etappe. A null counts. Reading about 6,700 passages, roughly
+  3.4 USD at DeepSeek's off-peak price (twice that at peak), and 2,700
+  answers, about 0.2 USD.
+relates_to:
+  - PHX-1143   # the four expectations, on a premise that failed
+  - PHX-1142   # the wide anchors
+  - PHX-1145   # raw spans, the option this measures beside them
+  - PHX-1140   # whose set-aside rests on this default
+  - PHX-1125   # the model behind the name
+linked_scripts:
+  - scripts/qa_fresh_questions.py
+  - scripts/mesh_qa_kadmos.py
+  - scripts/mesh_qa_mesh_ingest.py
+  - scripts/mesh_qa_constellation.py
