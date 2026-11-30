@@ -16,7 +16,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from theogony.agents.factory import build_llm_from_settings
+from theogony.agents.factory import build_llm_from_settings, build_named_llm
 from theogony.config.settings import Settings
 from theogony.mesh import frames
 from theogony.mesh.ingestion.kadmos_v2 import MeshParagraphReader
@@ -143,6 +143,15 @@ def mesh_ingest(
             "0 restores the uncapped all-pairs lattice (the A/B control arm)."
         ),
     ),
+    spend_limit_usd: float | None = typer.Option(
+        None,
+        "--spend-limit-usd",
+        help=(
+            "PHX-1126: read with the provider the settings name and only that one, "
+            "ask the account first, and stop at this many USD. Without it the read "
+            "keeps the configured fallback and has no limit."
+        ),
+    ),
     accrue_descriptions: bool = typer.Option(
         True,
         "--accrue-descriptions/--no-accrue-descriptions",
@@ -154,11 +163,28 @@ def mesh_ingest(
     ),
     mesh_root: Path | None = MESH_ROOT,
 ) -> None:
-    """Read a source into the MESH substrate with dense paragraph topology."""
+    """Read a source into the MESH substrate with dense paragraph topology.
+
+    The reader calls the language model the settings name, once per paragraph.
+    By default it keeps the configured fallback and runs without a spend limit:
+    this is a user's own read with their own key, not a measurement whose
+    results are attributed to one model, and the default provider (OpenAI)
+    cannot price a call's worst case, which a limit needs (PHX-1124).
+    `--spend-limit-usd` puts it behind the limit, with the named provider only
+    and a preflight before the first call; a stop ends the read with its reason
+    and the reader's failure report (PHX-1126).
+    """
     settings = Settings()
     root = mesh_root.resolve() if mesh_root is not None else _default_root(settings)
     rt = MeshRuntime.open(root)
-    llm = build_llm_from_settings(settings)
+    limited = None
+    if spend_limit_usd is not None:
+        try:
+            limited = build_named_llm(settings, spend_limit_usd=spend_limit_usd)
+        except ValueError as exc:
+            _console.print(Panel.fit(Text(str(exc)), title="mesh ingest", style="red"))
+            raise typer.Exit(code=1) from exc
+    llm = limited if limited is not None else build_llm_from_settings(settings)
     reader = MeshParagraphReader(
         rt,
         llm=llm,
@@ -216,9 +242,13 @@ def mesh_ingest(
         _console.print(
             Panel.fit(Text(f"read failed: {exc}{where}"), title="mesh ingest", style="red")
         )
+        if limited is not None:
+            _console.print(f"[dim]spend: {limited.summary()}[/dim]")
         raise typer.Exit(code=1) from exc
 
     _console.print(Panel.fit(json.dumps(result, indent=2), title="mesh ingest result"))
+    if limited is not None:
+        _console.print(f"[dim]spend: {limited.summary()}[/dim]")
 
 
 # What the demo's reader did with a re-mention: since PHX-1119 it accrues the

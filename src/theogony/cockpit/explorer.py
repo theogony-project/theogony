@@ -163,6 +163,10 @@ def _resolve_llm(
 ) -> LLMProvider:
     """Use the real provider when configured; otherwise the stored / stub LLM."""
     try:
+        # PHX-1136: the configured provider with its fallback and no spend limit. The cockpit
+        # makes one call per operator action;
+        # a limit bounds a run, and needs a provider that can price a call's worst
+        # case, which the default (OpenAI) cannot.
         return build_llm_from_settings(settings)
     except (ValueError, NotImplementedError):
         if fallback is not None:

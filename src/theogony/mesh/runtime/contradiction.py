@@ -69,6 +69,7 @@ from typing import Any, Protocol
 
 from ulid import ULID
 
+from theogony.agents.spend import RunMustStop
 from theogony.mesh import frames
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.schemas import ChunkNode, ConsolidatedNode, Edge
@@ -392,6 +393,9 @@ class LLMContradictionAdjudicator:
                 temperature=0.0,
             )
             text = (getattr(result, "text", None) or str(result)).strip()
+        except RunMustStop:
+            # The run cannot pay for the next call: a stop, not a verdict (PHX-1126).
+            raise
         except Exception as exc:  # noqa: BLE001
             return ContradictionVerdict(candidate, "UNCERTAIN", f"adjudicator failed: {exc}")
         head = text.split(maxsplit=1)
@@ -483,8 +487,13 @@ async def run_contradiction_pass(
     limit: int = 0,
     apply: bool = True,
     log: Any = None,
+    on_finding: Any = None,
 ) -> ContradictionResult:
-    """Find, judge and record the corpus's disagreements with itself."""
+    """Find, judge and record the corpus's disagreements with itself.
+
+    ``on_finding`` receives each finding as soon as it is judged, so a caller
+    can keep what was paid for when a stop ends the pass (PHX-1126).
+    """
     started = time.monotonic()
     say = log or (lambda _msg: None)
     edges = runtime.edges.load_all_edges()
@@ -523,6 +532,8 @@ async def run_contradiction_pass(
                 "right_chunks": list(candidate.right_chunks),
             }
         )
+        if on_finding is not None:
+            on_finding(result.findings[-1])
         if i % 25 == 0 or verdict.confirmed:
             say(
                 f"[{i}/{len(candidates)}] {verdict.verdict:13s} "

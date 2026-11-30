@@ -35,23 +35,25 @@ from collections.abc import AsyncIterator
 from contextlib import AbstractContextManager, nullcontext
 from difflib import get_close_matches
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import typer
 import uvicorn
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 from theogony import __version__
 from theogony.acquisition.gutenberg import GutenbergAdapter
 from theogony.agents.athene import AtheneVerifier
 from theogony.agents.chronos import ChronosRecycler
 from theogony.agents.eris import ErisRedTeam
-from theogony.agents.factory import build_llm_from_settings, build_llm_or_offline
+from theogony.agents.factory import build_llm_from_settings, build_llm_or_offline, build_named_llm
 from theogony.agents.mnemosyne_classifier import build_mnemosyne_classifier
 from theogony.agents.mnemosyne_conductor import MnemosyneConductor
 from theogony.agents.nemesis import NemesisAuditor
+from theogony.agents.spend import SpendLimitedLLM
 from theogony.clustering.cluster_index import ClusterIndex
 from theogony.clustering.runner import run_one_recluster_pass
 from theogony.config import Settings, setup_logging
@@ -318,6 +320,10 @@ async def _run_mnemosyne_conduct_once(*, store_kind: str, metric_mode: str | Non
     started_at = datetime.now(UTC)
     report_writer = RunReportWriter(settings.run_reports_dir)
     pool = VerificationPool(settings)
+    # PHX-1136: the configured provider with its fallback and no spend limit. One conductor
+    # pass, a handful of calls;
+    # a limit bounds a run, and needs a provider that can price a call's worst
+    # case, which the default (OpenAI) cannot.
     llm = None
     with contextlib.suppress(ValueError):
         llm = build_llm_from_settings(settings)
@@ -1040,6 +1046,9 @@ async def _run_ingest(
         raise typer.Exit(code=1) from exc
 
     # ---- compose pipeline ----
+    # PHX-1136: the Gen-1 ingest reads a book with the configured provider, its
+    # fallback and no spend limit; for a bounded read of a book use
+    # `theogony mesh ingest --spend-limit-usd`, the shipped reader.
     try:
         llm = build_llm_from_settings(settings)
     except (ValueError, NotImplementedError) as exc:
@@ -1310,6 +1319,10 @@ async def _run_ask(
     # A missing key used to end the command here, before retrieval ran — so the
     # quickstart's second line failed for everyone without an OpenAI account,
     # and showed nothing of the one thing that needs no LLM (PHX-1111).
+    # PHX-1136: the configured provider with its fallback and no spend limit. `theogony ask`
+    # makes one synthesis call per question;
+    # a limit bounds a run, and needs a provider that can price a call's worst
+    # case, which the default (OpenAI) cannot.
     llm, llm_unavailable = build_llm_or_offline(settings, build=build_llm_from_settings)
     if llm_unavailable is not None:
         _console.print(
@@ -2123,6 +2136,58 @@ def _mcp_fail_panel(exc: BaseException) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Corpus reads under a spend limit (PHX-1136)
+# ---------------------------------------------------------------------------
+
+_SPEND_LIMIT_HELP = (
+    "PHX-1136: read with the provider the settings name and only that one, ask the "
+    "account first, and stop at this many USD. Without it the read keeps the "
+    "configured fallback and has no limit."
+)
+
+
+def _corpus_llm(
+    settings: Settings, spend_limit_usd: float | None, *, title: str
+) -> tuple[Any, SpendLimitedLLM | None]:
+    """The provider a corpus read uses: behind the limit when one is given.
+
+    Without one, the configured provider with its fallback, as before: the
+    default provider (OpenAI) cannot price a call's worst case, which a limit
+    needs (PHX-1124). With one, ``build_named_llm``, which refuses such a
+    provider before any call.
+    """
+    if spend_limit_usd is None:
+        return build_llm_from_settings(settings), None
+    try:
+        limited = build_named_llm(settings, spend_limit_usd=spend_limit_usd)
+    except ValueError as exc:
+        _console.print(Panel.fit(Text(str(exc)), title=title, style="red"))
+        raise typer.Exit(code=1) from exc
+    return limited, limited
+
+
+def _end_corpus_run(limited: SpendLimitedLLM | None, *, title: str) -> None:
+    """End a limited read with its spend, and with its reason if it stopped.
+
+    The Gen-1 readers catch a provider's exception per section or article and
+    go on, so a stop may not leave them; the limiter remembers it, every later
+    call fails without spending, and the read is reported as stopped here.
+    """
+    if limited is None:
+        return
+    if limited.stopped is not None:
+        _console.print(
+            Panel.fit(
+                Text(f"STOPPED: {limited.stopped}\nspend: {limited.summary()}"),
+                title=title,
+                style="red",
+            )
+        )
+        raise typer.Exit(code=1)
+    _console.print(f"[dim]spend: {limited.summary()}[/dim]")
+
+
+# ---------------------------------------------------------------------------
 # `theogony kadmos read` — Kadmos v2 cognitive reading session
 # ---------------------------------------------------------------------------
 
@@ -2133,6 +2198,7 @@ async def _run_kadmos_read(
     max_sections: int | None,
     output_path: Path | None,
     no_chronicle: bool,
+    spend_limit_usd: float | None = None,
 ) -> None:
     """Async core of the ``theogony kadmos read`` command."""
     from theogony.extraction.embedding import LocalSentenceTransformerEmbedder
@@ -2140,7 +2206,7 @@ async def _run_kadmos_read(
 
     settings = _load_settings()
     report_writer = RunReportWriter(settings.run_reports_dir)
-    llm = build_llm_from_settings(settings)
+    llm, limited = _corpus_llm(settings, spend_limit_usd, title="theogony kadmos read")
     embedder = LocalSentenceTransformerEmbedder()
 
     kadmos_output_dir = settings.data_dir / "kadmos"
@@ -2167,7 +2233,9 @@ async def _run_kadmos_read(
                 border_style="red",
             )
         )
+        _end_corpus_run(limited, title="theogony kadmos read")
         raise typer.Exit(code=1) from exc
+    _end_corpus_run(limited, title="theogony kadmos read")
 
     ar_path = output_path or kadmos_output_dir / f"{annotated.session_id}.json"
     ar_path.parent.mkdir(parents=True, exist_ok=True)
@@ -2224,6 +2292,7 @@ def kadmos_read(
         "--no-chronicle",
         help="Use a temporary LanceDB (not persisted) — for dry runs.",
     ),
+    spend_limit_usd: float | None = typer.Option(None, "--spend-limit-usd", help=_SPEND_LIMIT_HELP),
 ) -> None:
     """Run a Kadmos v2 cognitive reading session on a Wikipedia article.
 
@@ -2237,6 +2306,7 @@ def kadmos_read(
             max_sections=max_sections,
             output_path=output,
             no_chronicle=no_chronicle,
+            spend_limit_usd=spend_limit_usd,
         )
     )
 
@@ -2251,12 +2321,13 @@ async def _run_kadmos_crawl(
     batch_size: int,
     max_failures: int,
     kadmos_data_dir: Path | None,
+    spend_limit_usd: float | None = None,
 ) -> None:
     from theogony.extraction.embedding import LocalSentenceTransformerEmbedder
     from theogony.kadmos.crawl import CrawlCoordinator
 
     settings = _load_settings()
-    llm = build_llm_from_settings(settings)
+    llm, limited = _corpus_llm(settings, spend_limit_usd, title="theogony kadmos crawl")
     embedder = LocalSentenceTransformerEmbedder()
 
     coordinator = CrawlCoordinator(
@@ -2266,7 +2337,10 @@ async def _run_kadmos_crawl(
         batch_size=batch_size,
         max_failures=max_failures,
     )
-    await coordinator.run()
+    try:
+        await coordinator.run()
+    finally:
+        _end_corpus_run(limited, title="theogony kadmos crawl")
 
 
 @kadmos_app.command("crawl")
@@ -2289,6 +2363,7 @@ def kadmos_crawl(
         "-d",
         help="Override the Kadmos data directory (default: data/kadmos).",
     ),
+    spend_limit_usd: float | None = typer.Option(None, "--spend-limit-usd", help=_SPEND_LIMIT_HELP),
 ) -> None:
     """Run the resumable MNLM PoC crawl over all 200 corpus articles.
 
@@ -2301,6 +2376,7 @@ def kadmos_crawl(
             batch_size=batch_size,
             max_failures=max_failures,
             kadmos_data_dir=kadmos_data_dir,
+            spend_limit_usd=spend_limit_usd,
         )
     )
 

@@ -71,6 +71,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
+from theogony.agents.spend import RunMustStop
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.schemas import ConsolidatedNode, Edge
 from theogony.mesh.storage.edges import DEFAULT_MAX_OUT_DEGREE, enforce_saturation
@@ -445,6 +446,8 @@ class LLMAdjudicator:
                         if token in text:
                             return MergeVerdict(proposal, token.lower(), text[:40])
                     return MergeVerdict(proposal, "uncertain", f"unparsed: {text[:40]}")
+                except RunMustStop:
+                    raise  # the run cannot pay for the next call (PHX-1126)
                 except Exception as exc:  # noqa: BLE001 - a provider error is not a verdict
                     if attempt == 2:
                         # A merge that could not be adjudicated must not happen.
@@ -730,6 +733,8 @@ class LLMDescriber:
                         temperature=0.0,
                     )
                     return _parse_description(getattr(raw, "text", None) or str(raw))
+                except RunMustStop:
+                    raise  # the run cannot pay for the next call (PHX-1126)
                 except Exception:  # noqa: BLE001 - a provider error is not a description
                     if attempt == 2:
                         return "", ""
@@ -817,6 +822,7 @@ async def run_consolidation(
     w_max: float = 1.0,
     max_out_degree: int = DEFAULT_MAX_OUT_DEGREE,
     dry_run: bool = False,
+    on_verdicts: Callable[[list[MergeVerdict]], None] | None = None,
 ) -> tuple[ConsolidationResult, list[MergeProposal], list[MergeVerdict]]:
     """One consolidation pass over the whole substrate.
 
@@ -856,6 +862,10 @@ async def run_consolidation(
         return result, proposals, []
 
     verdicts = await adjudicate(proposals, nodes_by_id, adjudicator)
+    # Paid for by now: handed out before the describer can stop the pass, so a
+    # stop there loses no verdict (PHX-1126).
+    if on_verdicts is not None:
+        on_verdicts(verdicts)
     result.adjudicated = len(verdicts)
     counts: dict[str, int] = defaultdict(int)
     for verdict in verdicts:
