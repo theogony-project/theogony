@@ -1,7 +1,7 @@
 id: PHX-1130
 category: evaluation-integrity
 priority: low
-status: open
+status: done
 generation_target: tests/mesh/test_audit_batching.py (and any code that reads chronology off a row id)
 title: "A test asserts that two audit rows staged in a row have ids in order; about one run in 4,400 they do not"
 filed_by: Claude Code (2026-11-12, from the review of the PHX-1129 fix)
@@ -28,6 +28,15 @@ acceptance: >
   a loop; the docstring of `MeshAuditLog.stage` says what the id does and
   does not order. No change to what is written to the log unless a caller
   that sorts by id is found.
+resolution: >
+  Done 2026-11-29. The test asserts the order on recorded_at, which carries
+  it, and that the two ids differ; the id comparison is gone, with the reason
+  beside it. Staging two rows and comparing their recorded_at held 100,000
+  times in a loop with no violation and no repeated id. The docstring of
+  MeshAuditLog.stage now says that recorded_at orders the rows and list_recent
+  sorts by it, and that the ULID id is unique and ordered by its millisecond
+  but not within one. No caller that sorts audit rows by id was found, so
+  nothing written to the log changes.
 relates_to:
   - PHX-1061   # the test and the staging it covers
   - PHX-1129   # whose review found it

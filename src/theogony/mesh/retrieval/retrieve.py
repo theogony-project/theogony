@@ -234,6 +234,8 @@ def _name_anchor_seeds(
     csr: EdgeCSR,
     *,
     max_anchors: int = _MAX_NAME_ANCHORS,
+    max_span: int = 3,
+    unicode_tokens: bool = False,
 ) -> dict[int, float]:
     """Seeds for entities the query names outright.
 
@@ -260,9 +262,15 @@ def _name_anchor_seeds(
     spans and seven at worst. The indices arrived after that sentence was
     written. Cost is no longer the argument; ambiguity is.)
     """
-    tokens = re.findall(r"[A-Za-z][A-Za-z'-]*", query or "")
+    # PHX-1142: the defaults read ASCII words and spans of at most three, which
+    # cannot name "Pirates of the Sky" or "Holm Jølsen"; on the 2Wiki questions
+    # that name their answer, every one of the 58 the one-seed material missed
+    # was such a name, left unanchored. `unicode_tokens` reads letters of any
+    # script and `max_span` longer names; both default to the measured path.
+    pattern = r"[^\W\d_][\w'-]*" if unicode_tokens else r"[A-Za-z][A-Za-z'-]*"
+    tokens = re.findall(pattern, query or "")
     spans: list[str] = []
-    for size in (3, 2, 1):
+    for size in range(max(1, max_span), 0, -1):
         for start in range(len(tokens) - size + 1):
             window = tokens[start : start + size]
             if not window[0][:1].isupper():
@@ -290,12 +298,22 @@ def _name_anchor_seeds(
     #
     # Costs one label read per span instead of stopping early: 1.61 ms each,
     # median four spans per gold question and seven at worst, so ~6-11 ms.
+    #
+    # One read of the label index for every span and one hydration, instead of
+    # both per span: 132 reads for eleven questions took 1.74 s, 158 ms a
+    # question (PHX-1138). Each span keeps exactly the nodes a lookup of its
+    # own returned.
+    ids_by_span = runtime.nodes.label_matches(spans, limit=32)
+    hydrated = runtime.nodes.get_consolidated_many(
+        {node_id for ids in ids_by_span.values() for node_id in ids}
+    )
     matches: list[tuple[int, int, str, list[int]]] = []
     for order, span in enumerate(spans):
         indices = [
             index
-            for node in runtime.nodes.find_consolidated_by_labels([span], limit=32)
-            if not node.is_source_anchor
+            for node_id in ids_by_span[span]
+            if (node := hydrated.get(node_id)) is not None
+            and not node.is_source_anchor
             and (index := csr.id_to_index.get(str(node.id))) is not None
         ]
         if indices:
@@ -318,6 +336,21 @@ def _name_anchor_seeds(
 DEFAULT_TOP_K = DEFAULT_TOP_K
 
 
+def _cached_propagator(runtime: MeshRuntime, csr: EdgeCSR) -> Propagator:
+    """The runtime's propagator for ``csr``, built once per CSR (PHX-1137).
+
+    ``rebuild_csr`` hands out the same CSR object until the graph changes, so a
+    propagator kept beside it keeps its adjacencies and their transposes across
+    queries; a new CSR (after a write, or a frame-routed one) gets a new one.
+    """
+    cached = runtime.propagator_cache
+    if cached is not None and cached[0] is csr and isinstance(cached[1], Propagator):
+        return cached[1]
+    propagator = Propagator(csr)
+    runtime.propagator_cache = (csr, propagator)
+    return propagator
+
+
 def retrieve(
     runtime: MeshRuntime,
     query_vector: Sequence[float],
@@ -338,6 +371,8 @@ def retrieve(
     frame_threshold: float = 0.0,
     vector_column: str = "semantic_vector",
     name_anchors: bool = True,
+    name_anchor_max_span: int = 3,
+    name_anchor_unicode: bool = False,
     query: str | None = None,
     csr: EdgeCSR | None = None,
     propagator: Propagator | None = None,
@@ -434,7 +469,13 @@ def retrieve(
     )
     if name_anchors and query:
         t_anchor = time.perf_counter()
-        for index, weight in _name_anchor_seeds(runtime, query, csr).items():
+        for index, weight in _name_anchor_seeds(
+            runtime,
+            query,
+            csr,
+            max_span=name_anchor_max_span,
+            unicode_tokens=name_anchor_unicode,
+        ).items():
             seeds[index] = max(seeds.get(index, 0.0), weight)
         timings["name_anchor_ms"] = (time.perf_counter() - t_anchor) * 1000.0
 
@@ -449,7 +490,7 @@ def retrieve(
         propagator = Propagator(active_csr)
 
     if propagator is None:
-        propagator = Propagator(active_csr)
+        propagator = _cached_propagator(runtime, active_csr)
 
     t2 = time.perf_counter()
     activation = propagator.propagate(

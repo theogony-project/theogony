@@ -142,3 +142,47 @@ def test_a_paragraph_without_a_reading_is_a_failure_that_leaves_nothing_behind(
     rebuilt = cli_runner.invoke(app, ["mesh", "demo", "--paragraphs", "2"])
     assert rebuilt.exit_code == 0, rebuilt.output
     assert "2 paragraphs replayed (2 readings, 0 missing)" in rebuilt.output
+
+
+def test_a_demo_built_before_accrual_became_the_default_is_rebuilt(
+    cli_runner: CliRunner, cli_data_dir: Path
+) -> None:
+    """PHX-1119: an older demo has the same nodes and edges and no accrued
+    descriptions; it is rebuilt, not reported as already here."""
+    first = cli_runner.invoke(app, ["mesh", "demo", "--paragraphs", "2"])
+    assert first.exit_code == 0, first.output
+    root = cli_data_dir / "mesh"
+    rt = MeshRuntime.open(root)
+    assert rt.state()["demo_accrual"] == mesh_cli.DEMO_ACCRUAL
+    rt.update_state({"demo_accrual": None})
+    del rt
+    again = cli_runner.invoke(app, ["mesh", "demo", "--paragraphs", "2"])
+    assert again.exit_code == 0, again.output
+    assert "already here" not in again.output and "rebuilding" in again.output
+    assert MeshRuntime.open(root).state()["demo_accrual"] == mesh_cli.DEMO_ACCRUAL
+
+
+def test_mesh_ingest_takes_the_off_arm_flag(
+    cli_runner: CliRunner, cli_data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PHX-1119: `--no-accrue-descriptions` reaches the reader; without it the
+    reader is built with accrual on."""
+    seen: list[bool] = []
+
+    class Recorder:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            seen.append(bool(kwargs.get("accrue_descriptions", True)))
+
+        async def read_text(self, **kwargs: object) -> dict:
+            raise RuntimeError("recorded")
+
+    monkeypatch.setattr(mesh_cli, "MeshParagraphReader", Recorder)
+    monkeypatch.setattr(mesh_cli, "build_llm_from_settings", lambda settings: object())
+    text = tmp_path / "t.txt"
+    text.write_text("Hesiod sang of the gods.\n", encoding="utf-8")
+    root = tmp_path / "mesh"
+    for extra in (["--no-accrue-descriptions"], []):
+        cli_runner.invoke(
+            app, ["mesh", "ingest", str(text), "--text-file", "--root", str(root), *extra]
+        )
+    assert seen == [False, True]

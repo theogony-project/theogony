@@ -456,7 +456,7 @@ needs a DeepSeek key; it runs behind the spend limit of PHX-1124 at its
 default of 5 USD. The reading needs neither.
 
 ```bash
-python scripts/mesh_qa_mesh_ingest.py --dataset hotpotqa --root data/mesh-hotpotqa
+python scripts/mesh_qa_mesh_ingest.py --dataset hotpotqa --root data/mesh-hotpotqa --no-accrue-descriptions
 python scripts/mesh_identity_controls.py --root data/mesh-hotpotqa --dataset hotpotqa \
     --json data/run_reports/phx1128/controls_hotpotqa.json
 

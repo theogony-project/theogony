@@ -418,6 +418,7 @@ def judge(args: argparse.Namespace) -> None:
                     timeout_s=60,
                 )
                 text, model, cost = result.text, result.model_id, result.cost_eur
+                served = getattr(result, "served_model_id", "") or None
             except RunMustStop:
                 raise  # the run cannot pay for the next judgment (PHX-1124)
             except Exception as exc:  # noqa: BLE001 - recorded, the next run retries it
@@ -432,6 +433,7 @@ def judge(args: argparse.Namespace) -> None:
                     "verdict": verdict,
                     "raw": text[:80],
                     "model": model,
+                    "served_model": served,
                     "cost_eur": cost,
                 },
                 ensure_ascii=False,

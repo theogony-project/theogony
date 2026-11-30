@@ -34,7 +34,34 @@ description: >
 resolution: >
   The k-NN cap shipped and is live: each paragraph keeps its top-12 entity-sharing partners (union selection, `--structural-neighbours`, 0 = uncapped control), dropped pairs audited, connectivity preserved and pinned by 7 tests — measured -16.5% edges and -27.0% on the relations stage, but only -7.2% total, since entity resolution is 54% of the run. Outstanding: the emergent-judge A/B the ticket required was never run (and no LCC ratio was reported for either arm), and the flagged MESH_SUBSTRATE doctrine review has no record in the repo.
 remaining: >
-  Two things the YAML asks for that have no evidence of happening. (1) The quality half of its acceptance criterion: "A/B on the emergent judge + connectivity metrics (LCC ratio, isolated-node count must not regress) before/after." Only the connectivity half was measured, and only partly — the isolated-node anomaly was compared across arms, the LCC ratio was never reported for either arm, and no emergent-judge run exists for this change even though scripts/mesh_emergent_judge.py is the repo's standard A/B instrument. This is the criterion that would show whether deleting 16.5% of edges costs retrieval quality, which is the whole risk of the change. (2) The doctrine step: "MESH_SUBSTRATE governs edge behaviour — this is a topology-shaping change and is flagged for doctrine review per AGENTS §6, not applied silently." Commit 57af91e changed no doctrine document, PR #211's body contains no doctrine flag, and no MESH doc mentions the cap; the change is currently on by default with the doctrine trail existing only in a code comment (kadmos_v2.py:58-64). Also outstanding as bookkeeping: the YAML lacks `resolution:` and `linked_prs: [#211]`, and docs/PHOENIX_BACKLOG.md:37 still says `open`.
+  Checked 2026-11-29 against origin/main (ddee0d3). In place:
+  _select_structural_pairs
+  (src/theogony/mesh/ingestion/kadmos_v2.py:1924-1963, union top-k,
+  max_neighbours <= 0 = uncapped control), default _MAX_STRUCTURAL_NEIGHBOURS
+  = 12 (kadmos_v2.py:94), --structural-neighbours
+  (src/theogony/mesh/cli.py:138-145), the audit event
+  mesh_ingest_structural_lattice_capped with kept and dropped counts
+  (kadmos_v2.py:963-974), 7 tests in
+  tests/mesh/test_phx_1049_structural_lattice_cap.py, and the 2026-08-17 edge
+  A/B above (6,519 -> 5,444 edges, isolated-node anomaly in both arms). Every
+  mesh measured since was built with k=12, since only mesh/cli.py:158 passes
+  max_structural_neighbours; the 9,811-paragraph HotpotQA replay is recorded
+  as one connected component (docs/etappes/question_types_hotpotqa.md:154), a
+  single capped arm, not a before/after. Two acceptance items have no record.
+  (1) The quality A/B: no run of scripts/mesh_emergent_judge.py or of an
+  answer arm compares k=0 with k=12, and no LCC ratio is reported for either
+  arm of the 2026-08-17 A/B. The emergent judge ran without the spend limit
+  until PHX-1126 (PR #312); an answer-arm A/B needs
+  scripts/mesh_qa_mesh_ingest.py to pass max_structural_neighbours so the
+  cached 2Wiki readings can be replayed at k=0 and k=12. The PHX-1110
+  measurement of structural lines in the rendering (2.9 points,
+  docs/etappes/qa_constellation.md:152-155) is not a measurement of the cap.
+  (2) The doctrine review: docs/MESH_SUBSTRATE.md,
+  docs/MESH_IMPLEMENTATION.md, docs/MESH_RETRIEVAL.md and
+  docs/MESH_MIGRATION_PLAN.md do not mention the cap, and its doctrine
+  reasoning exists only in the comment at kadmos_v2.py:88-93. The bookkeeping
+  item of the earlier remaining: field is done: resolution: and linked_prs are
+  in this file, and docs/PHOENIX_BACKLOG.md:72 says in_progress.
 linked_prs:
   - "211"
   - "57af91e"
