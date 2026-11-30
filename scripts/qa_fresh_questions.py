@@ -36,8 +36,8 @@ from typing import Any
 
 # How HippoRAG_v2 joined a paragraph's sentences into one passage: 2Wiki's
 # sentences carry no leading space, HotpotQA's do. Measured against the cached
-# corpora: " ".join reproduces all 2,000 2Wiki paragraphs checked, "".join 1,990
-# of 2,000 HotpotQA ones.
+# corpora: " ".join reproduces all 6,119 2Wiki corpus texts and "".join all 9,811
+# HotpotQA ones.
 JOIN = {"2wikimultihopqa": " ", "hotpotqa": ""}
 
 
@@ -70,7 +70,16 @@ def context_pairs(row: dict[str, Any]) -> list[tuple[str, list[str]]]:
         titles = list(ctx.get("title") or [])
         sentences = list(ctx.get("sentences") or ctx.get("content") or [])
         return [(str(t), [str(s) for s in ss]) for t, ss in zip(titles, sentences, strict=False)]
-    return [(str(t), [str(s) for s in ss]) for t, ss in ctx]
+    pairs: list[tuple[str, list[str]]] = []
+    for item in ctx:
+        if isinstance(item, dict):
+            sentences = item.get("sentences") or item.get("content") or []
+            pairs.append((str(item.get("title", "")), [str(s) for s in sentences]))
+        elif isinstance(item, (list, tuple)) and len(item) == 2:
+            pairs.append((str(item[0]), [str(s) for s in item[1]]))
+        else:
+            raise ValueError(f"a context element is neither a pair nor a dict: {item!r:.80}")
+    return pairs
 
 
 def supporting_pairs(row: dict[str, Any]) -> list[list[Any]]:
@@ -79,7 +88,13 @@ def supporting_pairs(row: dict[str, Any]) -> list[list[Any]]:
         titles = list(facts.get("title") or [])
         ids = list(facts.get("sent_id") or [])
         return [[str(t), int(i)] for t, i in zip(titles, ids, strict=False)]
-    return [[str(t), int(i)] for t, i in facts]
+    pairs: list[list[Any]] = []
+    for item in facts:
+        if isinstance(item, dict):
+            pairs.append([str(item.get("title", "")), int(item.get("sent_id", 0))])
+        else:
+            pairs.append([str(item[0]), int(item[1])])
+    return pairs
 
 
 def row_id(row: dict[str, Any]) -> str:
@@ -113,6 +128,8 @@ def draw(
 ) -> list[dict[str, Any]]:
     """``n`` rows of the release that are not among ``excluded``, in a seeded order."""
     by_id = {row_id(r): r for r in release}
+    if len(by_id) != len(release):
+        raise SystemExit(f"the release has {len(release) - len(by_id)} duplicated ids; refusing")
     missing = [row_id(r) for r in excluded if row_id(r) not in by_id]
     if missing:
         raise SystemExit(
@@ -140,9 +157,10 @@ def join_check(
     excluded: list[dict[str, Any]],
     reference_corpus: list[dict[str, Any]],
     join: str,
-) -> float:
+) -> tuple[float, int]:
     """Share of the excluded questions' paragraphs whose joined text equals
-    HippoRAG_v2's corpus text for that title."""
+    HippoRAG_v2's corpus text for that title, and how many paragraphs were
+    found in that corpus at all (zero means the layout was not read)."""
     reference = {str(p["title"]): str(p["text"]) for p in reference_corpus}
     by_id = {row_id(r): r for r in release}
     total = same = 0
@@ -151,7 +169,29 @@ def join_check(
             if title in reference:
                 total += 1
                 same += reference[title] == join.join(sentences)
-    return same / total if total else 0.0
+    return (same / total if total else 0.0), total
+
+
+def overlap(drawn: list[dict[str, Any]], excluded: list[dict[str, Any]]) -> dict[str, int]:
+    """How the unseen questions touch the seen ones: shared gold titles and
+    identical gold sets. "Unseen" holds by id and text, not by entity."""
+
+    def golds(row: dict[str, Any]) -> frozenset[str]:
+        return frozenset(t for t, _ in supporting_pairs(row))
+
+    seen_titles = {t for r in excluded for t in golds(r)}
+    seen_sets = {golds(r) for r in excluded}
+    return {
+        "share_a_gold_title": sum(bool(golds(r) & seen_titles) for r in drawn),
+        "identical_gold_set": sum(golds(r) in seen_sets for r in drawn),
+    }
+
+
+def _write(path: Path, payload: object) -> None:
+    """Write through a temporary name, so a file that exists is complete."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
 
 
 def main() -> None:
@@ -167,6 +207,7 @@ def main() -> None:
     ap.add_argument("--n", type=int, required=True)
     ap.add_argument("--seed", type=int, default=1144)
     ap.add_argument("--out-dir", type=Path, required=True)
+    ap.add_argument("--report", type=Path, help="a JSON of what was drawn")
     args = ap.parse_args()
 
     release = read_release(args.release)
@@ -174,28 +215,45 @@ def main() -> None:
     join = JOIN[args.dataset]
     print(f"{args.dataset}: release {len(release)} questions, excluded {len(excluded)}")
     if args.exclude_corpus:
-        share = join_check(
+        share, found = join_check(
             release, excluded, json.loads(args.exclude_corpus.read_text(encoding="utf-8")), join
         )
-        print(f"join {join!r} reproduces HippoRAG_v2's corpus text on {share:.1%} of paragraphs")
+        print(
+            f"join {join!r} reproduces HippoRAG_v2's corpus text on {share:.1%} of the "
+            f"{found} excluded paragraphs found in it"
+        )
+        if found == 0:
+            raise SystemExit(
+                "no excluded paragraph found in HippoRAG_v2's corpus: the layout was not read"
+            )
         if share < 0.95:
             raise SystemExit("the join does not reproduce HippoRAG_v2's corpus; refusing")
     drawn = draw(release, excluded, n=args.n, seed=args.seed)
     corpus = corpus_of(drawn, join)
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    (args.out_dir / f"{args.dataset}.json").write_text(
-        json.dumps(drawn, ensure_ascii=False), encoding="utf-8"
-    )
-    (args.out_dir / f"{args.dataset}_corpus.json").write_text(
-        json.dumps(corpus, ensure_ascii=False), encoding="utf-8"
-    )
+    # The corpus first: the questions file is what marks a draw as done.
+    _write(args.out_dir / f"{args.dataset}_corpus.json", corpus)
+    _write(args.out_dir / f"{args.dataset}.json", drawn)
     types: dict[str, int] = {}
     for row in drawn:
         types[str(row.get("type"))] = types.get(str(row.get("type")), 0) + 1
+    touch = overlap(drawn, excluded)
     print(
         f"drew {len(drawn)} unseen questions (seed {args.seed}), "
-        f"{len(corpus)} passages, types {types}"
+        f"{len(corpus)} passages, types {types}; against the excluded: {touch}"
     )
+    if args.report:
+        _write(
+            args.report,
+            {
+                "dataset": args.dataset,
+                "n": len(drawn),
+                "seed": args.seed,
+                "passages": len(corpus),
+                "types": types,
+                "overlap": touch,
+            },
+        )
 
 
 if __name__ == "__main__":

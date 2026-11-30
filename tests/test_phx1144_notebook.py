@@ -69,5 +69,72 @@ def test_the_sizes_seed_and_bounds_are_the_registered_ones() -> None:
         "seed 1144",
         "at most 6 on 2Wiki, 3 on HotpotQA",
         "on at most 9 (2Wiki) or 6",
+        "undecided if ahead short of it",
+        "(7) and (8)",
     ):
         assert phrase in " ".join(registration.split()), phrase
+
+
+def _rows(spec: dict[str, list[tuple[bool, float]]]) -> tuple[dict, list[str]]:
+    """{setting: [(gold_in_context, em), ...]} -> rows keyed by setting and qid."""
+    n = len(next(iter(spec.values())))
+    qids = [f"q{i}" for i in range(n)]
+    rows = {
+        s: {q: {"gold_in_context": g, "em": e} for q, (g, e) in zip(qids, cells, strict=True)}
+        for s, cells in spec.items()
+    }
+    return rows, qids
+
+
+def test_the_verdicts_follow_the_registered_rules() -> None:
+    # 600 questions: w6 holds the gold alone on 30, n alone on 2; w6 better 40, worse 10;
+    # r14 equals w6 except on 3 questions where it loses the material and the answer.
+    spec: dict[str, list[tuple[bool, float]]] = {"n": [], "w6": [], "r14": []}
+    for i in range(600):
+        n_cell = (i < 2 or 32 <= i < 300, 1.0 if 50 <= i < 60 or 100 <= i < 400 else 0.0)
+        w_cell = (2 <= i < 300, 1.0 if 10 <= i < 50 or 100 <= i < 400 else 0.0)
+        r_cell = (w_cell[0] and not 200 <= i < 203, 0.0 if 200 <= i < 203 else w_cell[1])
+        spec["n"].append(n_cell)
+        spec["w6"].append(w_cell)
+        spec["r14"].append(r_cell)
+    rows, qids = _rows(spec)
+    v = verdicts.judge("2wikimultihopqa", rows, qids)
+    assert v["1"][0] == "met" and "30 / 2" in v["1"][1]
+    assert v["3"][0] == "met" and "40 / 10" in v["3"][1]
+    assert v["2"][0] == "met"  # w6 costs 2 <= 6
+    assert v["4"][0] == "met"
+    assert v["5"][0] == "met" and "costs 3 against w6" in v["5"][1]
+    assert verdicts.consequence(
+        {"2wikimultihopqa": v, "hotpotqa": {k: v[k] for k in "245678"}}
+    ).endswith("in r14's form, in a change of its own")
+
+
+def test_ahead_but_short_of_significance_is_undecided() -> None:
+    assert verdicts.ahead(12, 8) == "undecided"
+    assert verdicts.ahead(8, 8) == "contradicted"
+    assert verdicts.ahead(30, 5) == "met"
+    undecided = {
+        "2wikimultihopqa": {
+            "1": ("met", ""),
+            "3": ("undecided", ""),
+            "2": ("met", ""),
+            "4": ("met", ""),
+        }
+    }
+    assert verdicts.consequence(undecided).startswith("undecided")
+    assert verdicts.consequence({"2wikimultihopqa": "none: a run has failed calls"}).startswith(
+        "a mesh has no verdict"
+    )
+
+
+def test_a_bound_one_past_its_limit_contradicts() -> None:
+    spec: dict[str, list[tuple[bool, float]]] = {"n": [], "w6": [], "r14": []}
+    for i in range(300):
+        held = i < 4  # n holds the gold on 4 questions w6 misses: one past HotpotQA's 3
+        spec["n"].append((True, 0.0))
+        spec["w6"].append((not held, 0.0))
+        spec["r14"].append((not held, 0.0))
+    rows, qids = _rows(spec)
+    v = verdicts.judge("hotpotqa", rows, qids)
+    assert v["2"][0] == "contradicted"
+    assert "1" not in v and "3" not in v

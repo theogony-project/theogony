@@ -99,5 +99,30 @@ def test_the_written_files_load_as_a_benchmark(tmp_path: Path) -> None:
 def test_the_join_check_reads_the_reference_corpus() -> None:
     release = [_row(i) for i in range(4)]
     reference = fresh.corpus_of(release, " ")
-    assert fresh.join_check(release, release, reference, " ") == 1.0
-    assert fresh.join_check(release, release, reference, "") < 1.0
+    assert fresh.join_check(release, release, reference, " ") == (1.0, 12)
+    assert fresh.join_check(release, release, reference, "")[0] < 1.0
+
+
+def test_list_of_dict_contexts_are_read() -> None:
+    row = {
+        "_id": "x",
+        "context": [{"title": "A", "sentences": ["s1.", "s2."]}],
+        "supporting_facts": [{"title": "A", "sent_id": 1}],
+    }
+    assert fresh.context_pairs(row) == [("A", ["s1.", "s2."])]
+    assert fresh.supporting_pairs(row) == [["A", 1]]
+
+
+def test_duplicated_release_ids_are_refused() -> None:
+    release = [_row(1), _row(1), _row(2)]
+    with pytest.raises(SystemExit, match="duplicated ids"):
+        fresh.draw(release, [release[2]], n=1, seed=0)
+
+
+def test_overlap_counts_shared_gold_titles() -> None:
+    seen = [_row(1)]
+    twin = dict(_row(2), supporting_facts=[["Film 1", 1], ["Director 2", 0]])
+    assert fresh.overlap([twin, _row(3)], seen) == {
+        "share_a_gold_title": 1,
+        "identical_gold_set": 0,
+    }
