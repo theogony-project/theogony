@@ -25,7 +25,21 @@
 > *Decision.* Both tickets closed; `constellation_sources_yn` is the strongest
 > arm measured on this benchmark, and the README says so with the limits.
 
+*Read on equal terms 2026-11-28 (PHX-1131,
+[`fair_passages_and_prior.md`](fair_passages_and_prior.md)):* the lead over
+passages does not survive equal terms. In one sitting on the same mesh and
+questions, with the passages given the yes/no sentence too, the sources arm
+leads five passages by 3.3 points (157 / 124, p = 0.056); against fifteen
+passages, which read as much text as the arm, by 5.2 without the sentence
+(177 / 125, p = 0.003) and by 0.7 with it on both sides (146 / 139, p = 0.72).
+The sentence lifts five passages 5.2 points, not only on yes/no questions. The
+anchors of this page came back within a point.
+
 **Status:** 2026-10-19, measured twice; both tickets closed.
+**Since:** 2026-11-29, PHX-1125: the change log puts an upgrade of the model behind
+`deepseek-chat` on 2026-10-17, between this etappe's September and October
+sittings; comparisons across them are of one name
+([`model_behind_the_name.md`](model_behind_the_name.md)).
 **Instrument:** `scripts/mesh_qa_constellation.py` with the arms below on
 `data/mesh-2wiki` (the mesh of PHX-1110: 6,119 passages replayed from cached
 Kadmos readings, 35,906 nodes, 649,695 edges, 0 ticks), deepseek-chat at
@@ -225,7 +239,8 @@ THEOGONY_LLM__PROVIDER=deepseek THEOGONY_LLM__MODEL_ID=deepseek-chat \
     --out data/run_reports/qa_constellation/2wiki_1000_yn_sources_v2.json
 ```
 
-The mesh is rebuilt without a key by `scripts/mesh_qa_mesh_ingest.py`; the
+The mesh is rebuilt without a key by `scripts/mesh_qa_mesh_ingest.py
+--no-accrue-descriptions` (accrual is the script's default since PHX-1119); the
 answer run costs about one euro and prints every figure above, the pairs by
 kind included.
 

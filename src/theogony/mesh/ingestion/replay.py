@@ -37,6 +37,7 @@ from theogony.mesh.ingestion.kadmos_v2 import (
     MeshParagraphReader,
     _split_paragraphs,
 )
+from theogony.mesh.ingestion.linker import NamingGuard
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 
 # Shorter than the reader's own cut-off would be pointless: the reader skips
@@ -195,9 +196,10 @@ async def replay_text(
     compact_every: int = 200,
     on_call: Callable[[int], None] | None = None,
     settings: Settings | None = None,
-    accrue_descriptions: bool = False,
+    accrue_descriptions: bool = True,
     accrue_unnamed: bool = False,
-    revise_identity_vector: bool = True,
+    revise_identity_vector: bool = False,
+    naming_guard: NamingGuard = "v2",
 ) -> ReplayReport:
     """Write ``text`` into a mesh through the shipped reader, readings replayed.
 
@@ -219,6 +221,7 @@ async def replay_text(
         accrue_descriptions=accrue_descriptions,
         accrue_unnamed=accrue_unnamed,
         revise_identity_vector=revise_identity_vector,
+        naming_guard=naming_guard,
     )
     report = await reader.read_text(
         text=text,

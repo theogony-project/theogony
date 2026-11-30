@@ -91,6 +91,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Eager warm-up: makes the first /query honest about latency.
     await embedder.embed("warmup")
 
+    # PHX-1136: the configured provider with its fallback and no spend limit. The API answers
+    # one request at a time with the operator's own key;
+    # a limit bounds a run, and needs a provider that can price a call's worst
+    # case, which the default (OpenAI) cannot.
     llm = build_llm_from_settings(settings)
 
     # In-memory Chronik store (Neo4j retired — see docs/etappes/RETIREMENT_NEO4J_MULTIHOP.md).

@@ -12,6 +12,11 @@ reachable by a contradiction-framed query.
 
 Dry by default. `--apply` writes. `--replay` re-uses a previous run's verdicts
 so a measurement can be repeated without spending again.
+
+The adjudicator is the model the settings name and only that one, behind
+`--spend-limit-usd` (default THEOGONY_LLM__SPEND_LIMIT_USD or 5 USD), with a
+preflight before the first call and a stop that ends the run with its reason
+(PHX-1123, PHX-1124, PHX-1126).
 """
 
 from __future__ import annotations
@@ -21,7 +26,8 @@ import asyncio
 import json
 from pathlib import Path
 
-from theogony.agents.factory import build_llm_from_settings
+from theogony.agents.factory import build_named_llm
+from theogony.agents.spend import run_paid
 from theogony.config.settings import Settings
 from theogony.mesh.runtime.contradiction import (
     DEFAULT_MAX_GROUP,
@@ -57,26 +63,53 @@ def main() -> None:
         help="A previous run's JSON; replays its verdicts instead of asking the model.",
     )
     ap.add_argument("--out", type=Path, help="Write the findings as JSON here.")
+    ap.add_argument(
+        "--spend-limit-usd",
+        type=float,
+        default=None,
+        help="the most this run may spend; default THEOGONY_LLM__SPEND_LIMIT_USD or 5 (PHX-1124)",
+    )
     args = ap.parse_args()
 
     runtime = MeshRuntime.open(args.root)
     adjudicator: ContradictionAdjudicator
+    llm = None
     if args.replay is not None:
-        previous = json.loads(args.replay.read_text(encoding="utf-8"))
-        adjudicator = ReplayAdjudicator.from_findings(previous["findings"])
+        text = args.replay.read_text(encoding="utf-8")
+        if args.replay.suffix == ".jsonl":  # the findings a stopped run kept
+            findings = [json.loads(line) for line in text.splitlines() if line.strip()]
+        else:
+            findings = json.loads(text)["findings"]
+        adjudicator = ReplayAdjudicator.from_findings(findings)
     else:
-        adjudicator = LLMContradictionAdjudicator(build_llm_from_settings(Settings()))
+        settings = Settings()
+        llm = build_named_llm(settings, spend_limit_usd=args.spend_limit_usd)
+        adjudicator = LLMContradictionAdjudicator(llm)
 
-    result = asyncio.run(
-        run_contradiction_pass(
+    # Each paid finding is appended as it is judged, so a stop loses none;
+    # --replay takes the file (PHX-1126).
+    kept = (args.out or Path(f"{args.root}.contradiction_findings.json")).with_suffix(".jsonl")
+    if llm is not None:
+        kept.write_text("", encoding="utf-8")
+
+    def keep(finding: dict) -> None:
+        if llm is not None:
+            with kept.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(finding, ensure_ascii=False) + "\n")
+
+    def work():  # type: ignore[no-untyped-def]
+        return run_contradiction_pass(
             runtime,
             adjudicator,
             max_group=args.max_group,
             limit=args.limit,
             apply=args.apply,
             log=_say,
+            on_finding=keep,
         )
-    )
+
+    # A stop ends the run with its reason instead of judging on (PHX-1124).
+    result = run_paid(llm, work) if llm is not None else asyncio.run(work())
 
     _say("")
     _say(
