@@ -42,28 +42,40 @@ def main() -> None:
     )
     ap.add_argument(
         "--accrue-descriptions",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help="fold later mentions into existing descriptions (PHX-1118), only from a mention "
         "that calls the node by its name (PHX-1121; --accrue-unnamed for every mention); "
-        "default off = today's write path",
+        "on by default since PHX-1119, --no-accrue-descriptions builds the off arm",
     )
     ap.add_argument(
         "--accrue-unnamed",
         action="store_true",
         help="with --accrue-descriptions, also accrue from a mention that does not call the "
-        "node by its name: PHX-1118's arm, before the PHX-1121 guard",
+        "node by its name (lifts PHX-1121's first guard); PHX-1118's arm is "
+        "--accrue-unnamed --no-keep-identity-vector",
     )
     ap.add_argument(
         "--keep-identity-vector",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help="with --accrue-descriptions, leave each node's identity vector "
         "(description_vector) as it was created; only the description and the semantic "
-        "vector follow the accrued text (PHX-1121)",
+        "vector follow the accrued text (PHX-1121). On by default since PHX-1119; "
+        "--no-keep-identity-vector re-embeds it, as PHX-1118's arm did",
     )
     ap.add_argument(
         "--log-level",
         default="WARNING",
         help="level for the theogony loggers; INFO shows each flush and compaction with its cost",
+    )
+    ap.add_argument(
+        "--naming-guard",
+        choices=["v2", "names", "names_entities"],
+        default="v2",
+        help="which evidence admits a link onto an existing node: v2 (PHX-1051, today's), "
+        "names (PHX-1122: the label must name the node), or names_entities (names for "
+        "entity mentions, v2 for paragraph concepts)",
     )
     args = ap.parse_args()
     logging.basicConfig(format="%(asctime)s %(name)s %(message)s")
@@ -108,6 +120,7 @@ def main() -> None:
             accrue_descriptions=args.accrue_descriptions,
             accrue_unnamed=args.accrue_unnamed,
             revise_identity_vector=not args.keep_identity_vector,
+            naming_guard=args.naming_guard,
         )
     )
     pruned = runtime.compact()

@@ -1,0 +1,57 @@
+id: PHX-1139
+category: evaluation
+priority: medium
+status: done
+generation_target: MESH — retrieval default (k_seeds), answer benchmark
+title: "Narrow seeding costs the HotpotQA material; what it costs in answers is not measured"
+filed_by: Claude Code (2026-11-29, from PHX-1056)
+created_at: 2026-11-29
+description: >
+  PHX-1056's model-free A/B, counted on 2026-11-29 before this ticket: the
+  typed Constellation's material at top_k 50 holds the gold with k_seeds=1
+  (the default since PHX-1099) and with k_seeds=8 on the sampled 1,000
+  questions (seed 0). On data/mesh-2wiki 610 against 613 (79 / 82, p = 0.87),
+  two opposite movements cancelling: on the 521 questions that do not name
+  their answer narrow seeding holds it more often (77 / 24), on the 479 that
+  do less often (2 / 58). On data/mesh-hotpotqa 500 against 537 (29 / 66,
+  p = 0.0002): narrow seeding costs the material there, mostly on the bridge
+  questions (27 / 58). The material is the ceiling, not the answer.
+  The sitting: on each mesh the typed Constellation answered at k_seeds=1 and
+  at k_seeds=8 (scripts/mesh_qa_constellation.py --seeds), deepseek-chat
+  named, no fallback, behind the spend limit, the sampled 1,000 questions,
+  from the snapshot e9e9937 that counted the material
+  (data/run_reports/phx1056/). Written after the material counts and before
+  any answer, each with the figure that contradicts it; tests are the exact
+  two-sided paired sign test on exact match.
+  (1) On HotpotQA, where the wider seeding holds the gold more often, it also
+  answers better: k_seeds=8 ahead of k_seeds=1 at p < 0.05. Contradicted if
+  not.
+  (2) On 2Wiki, where the ceilings are level, narrow seeding does not answer
+  worse: contradicted if k_seeds=8 is ahead at p < 0.05; met if not
+  contradicted with at least fifty discordant questions; undecided under
+  fifty.
+  Consequences, written first. If (1) is met, PHX-1099's default costs
+  answers on HotpotQA, and PHX-1056 and PHX-1099 say so with the figure. The
+  default is not changed here: every measurement of the record is at
+  k_seeds=1, and a switch changes the instrument; it becomes a ticket of its
+  own that names what it would rebase. If (1) is contradicted, the material
+  gap does not reach the answers, and the default stands on this evidence.
+acceptance: >
+  The sitting above and an etappe that marks each expectation met,
+  contradicted or undecided by its stated figure, beside the material counts
+  of PHX-1056. A null, recorded, closes it. About 4,000 calls, roughly 0.5 USD.
+resolution: >
+  Done 2026-11-29 (docs/etappes/seed_count.md). The sitting 15:59-16:09 UTC,
+  4,000 answers served by deepseek-flash, none empty, 0.49 USD; every run's ceilings agree with PHX-1056's material count on all its 1,000 questions (4,000 question-settings in all). (1) Contradicted: on HotpotQA k_seeds=8 42.8% against
+  44.0% at k_seeds=1 (58 / 70, p = 0.33); read after the fact, k_seeds=8's material holds the gold on 66 questions k_seeds=1's does not (answers 28 / 2) and loses it on 29 (0 / 17), net +9 in answers, and where both hold it k_seeds=8 answers worse (23 / 37, p = 0.09), where neither does 7 / 14. (2) Met: on 2Wiki 50.7% against 48.5%
+  (97 / 75, 172 discordant, p = 0.11). By the consequence for (1)
+  contradicted, the default stands at k_seeds=1 on this evidence. Read after
+  the fact: on the 2Wiki questions that name their answer, k_seeds=8 answers
+  better (66 / 32, p = 0.0008), as its material holds more there (58 / 2); a
+  lead, not an expectation.
+relates_to:
+  - PHX-1056   # the material half of this A/B
+  - PHX-1099   # the default
+  - PHX-1090   # the founding-mesh seed sweep
+linked_scripts:
+  - scripts/mesh_qa_constellation.py

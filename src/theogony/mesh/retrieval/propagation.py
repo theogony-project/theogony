@@ -94,12 +94,33 @@ class Propagator:
         self.device = device or torch.device("cpu")
         self.adj = build_adjacency(csr, self.device) if self.n else None
         self._adj_norm: torch.Tensor | None = None
+        self._adj_t: torch.Tensor | None = None
+        self._adj_norm_t: torch.Tensor | None = None
 
     @property
     def adj_norm(self) -> torch.Tensor:
         if self._adj_norm is None:
             self._adj_norm = build_row_normalized_adjacency(self.csr, self.device)
         return self._adj_norm
+
+    # The transposed adjacencies, built once as CSR (PHX-1137). ``adj.t()`` is a
+    # CSC view, and ``torch.sparse.mm`` converted it to CSR on every product:
+    # 94 ms per step on the HotpotQA mesh (72,703 nodes, 1,259,326 edges), 85%
+    # of a retrieval's time, against 6.9 ms for the product on the converted
+    # matrix. The conversion is the one the product made itself, so every
+    # activation is the same to the bit.
+    @property
+    def adj_t(self) -> torch.Tensor:
+        if self._adj_t is None:
+            assert self.adj is not None
+            self._adj_t = self.adj.t().to_sparse_csr()
+        return self._adj_t
+
+    @property
+    def adj_norm_t(self) -> torch.Tensor:
+        if self._adj_norm_t is None:
+            self._adj_norm_t = self.adj_norm.t().to_sparse_csr()
+        return self._adj_norm_t
 
     def _seed_vector(self, seeds: Mapping[int, float]) -> torch.Tensor:
         x = torch.zeros(self.n, dtype=torch.float32, device=self.device)
@@ -134,7 +155,7 @@ class Propagator:
             penalty = in_degree(self.csr).to(self.device).clamp_min(1.0).pow(degree_beta)
         e = self._seed_vector(seeds)
         if operator == "raw":
-            adj_t = self.adj.t()
+            adj_t = self.adj_t
             x = e.clone()
             for _ in range(hops):
                 x = _spmv(adj_t, x)
@@ -143,7 +164,7 @@ class Propagator:
                 x = damping * x
             return x
         if operator == "degnorm":
-            adj_t = self.adj_norm.t()
+            adj_t = self.adj_norm_t
             x = e.clone()
             for _ in range(hops):
                 x = _spmv(adj_t, x)
@@ -152,7 +173,7 @@ class Propagator:
                 x = damping * x
             return x
         if operator == "ppr":
-            adj_t = self.adj_norm.t()
+            adj_t = self.adj_norm_t
             x = e.clone()
             for _ in range(ppr_iters):
                 spread = _spmv(adj_t, x)
@@ -181,14 +202,14 @@ class Propagator:
         e = self._seed_vector(seeds)
         frames: list[torch.Tensor] = []
         if operator in ("raw", "degnorm"):
-            adj_t = (self.adj if operator == "raw" else self.adj_norm).t()
+            adj_t = self.adj_t if operator == "raw" else self.adj_norm_t
             x = e.clone()
             for _ in range(hops):
                 x = damping * _spmv(adj_t, x)
                 frames.append(x.clone())
             return frames
         if operator == "ppr":
-            adj_t = self.adj_norm.t()
+            adj_t = self.adj_norm_t
             x = e.clone()
             for _ in range(ppr_iters):
                 x = (1.0 - ppr_alpha) * _spmv(adj_t, x) + ppr_alpha * e

@@ -87,3 +87,46 @@ def test_unknown_operator_raises() -> None:
     prop = Propagator(csr)
     with pytest.raises(ValueError, match="unknown operator"):
         prop.propagate({0: 1.0}, operator="nonsense")
+
+
+def _random_graph(n: int, edges: int, seed: int) -> object:
+    gen = torch.Generator().manual_seed(seed)
+    now = datetime.now(UTC)
+    ids = sorted(str(ULID()) for _ in range(n))
+    src = torch.randint(0, n, (edges,), generator=gen).tolist()
+    tgt = torch.randint(0, n, (edges,), generator=gen).tolist()
+    weights = torch.rand(edges, generator=gen).tolist()
+    return build_csr_from_edges(
+        [
+            Edge(source_id=ids[s], target_id=ids[t], weight=w, born_at=now, last_fired_at=now)
+            for s, t, w in zip(src, tgt, weights, strict=True)
+            if s != t
+        ]
+    )
+
+
+@pytest.mark.parametrize("operator", ["raw", "degnorm", "ppr"])
+def test_the_cached_transposes_give_every_activation_to_the_bit(operator: str) -> None:
+    """PHX-1137: the transposed adjacencies are converted to CSR once instead of
+    on every product. The product on the CSC view converted to the same CSR
+    each time, so the activations must not move by one ulp."""
+    from theogony.mesh.retrieval.propagation import _spmv
+
+    csr = _random_graph(300, 2_000, seed=7)
+    prop = Propagator(csr)
+    assert prop.adj_t.layout == torch.sparse_csr and prop.adj_norm_t.layout == torch.sparse_csr
+    seeds = {3: 1.0, 41: 0.5, 200: 0.25}
+    got = prop.propagate(seeds, operator=operator, hops=3, damping=0.5)
+    # the path before PHX-1137, on the CSC views
+    view = (prop.adj if operator == "raw" else prop.adj_norm).t()
+    e = prop._seed_vector(seeds)
+    x = e.clone()
+    if operator == "ppr":
+        for _ in range(12):
+            x = 0.85 * _spmv(view, x) + 0.15 * e
+    else:
+        for _ in range(3):
+            x = 0.5 * _spmv(view, x)
+    assert torch.equal(got, x)
+    frames = prop.propagate_frames(seeds, operator=operator, hops=3, damping=0.5)
+    assert torch.equal(frames[-1], got)

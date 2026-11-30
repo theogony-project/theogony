@@ -57,9 +57,12 @@ def test_rows_are_stamped_when_staged_not_when_written(mesh_runtime: MeshRuntime
     audit.flush()
 
     rows = {row["id"]: row for row in audit.list_recent(limit=20)}
+    assert first != second
+    # The order is `recorded_at`'s, which the batched write keeps. Not the id's:
+    # a ULID orders by its millisecond and, within one, by random bits, and two
+    # ids minted one after the other compared out of order 454 times in
+    # 2,000,000 (PHX-1130), so `first < second` failed about once in 4,400 runs.
     assert rows[first]["recorded_at"] <= rows[second]["recorded_at"]
-    # ULIDs are time-ordered, so staging order survives the batched write.
-    assert first < second
 
 
 def test_staging_auto_flushes_before_the_buffer_grows_unbounded(

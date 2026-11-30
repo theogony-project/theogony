@@ -19,37 +19,35 @@ Blind, controlled protocol (the control is what makes it honest):
     agreeableness bias. Mean target degree per group is reported so hub-inflation
     is visible rather than hidden.
 
-Uses Claude via the Anthropic SDK (key from env). Model is auto-discovered so a
-drifted model name does not break the run.
+The judge is the model the settings name and only that one
+(THEOGONY_LLM__PROVIDER / THEOGONY_LLM__MODEL_ID), behind `--spend-limit-usd`
+(default THEOGONY_LLM__SPEND_LIMIT_USD or 5 USD), with a preflight before the
+first call and a stop that ends the run with its reason (PHX-1126). Until
+PHX-1126 it called Claude through the Anthropic SDK with an auto-discovered
+model, no limit and no preflight; `build_named_llm` refuses a provider that
+cannot price a call's worst case, which today leaves DeepSeek, so a run with
+another judge than the earlier ones' is a different instrument and says so in
+its report's `model`.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
-import os
 import random
 import time
 from pathlib import Path
+from typing import Any
 
 import torch
 from ulid import ULID
 
+from theogony.agents.factory import build_named_llm
+from theogony.agents.spend import RunMustStop, run_paid
+from theogony.config.settings import Settings
 from theogony.mesh.eval.link_prediction import build_adjacency, propagate
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
-
-
-def _pick_model(client, preferred: str | None) -> str:
-    if preferred:
-        return preferred
-    models = [m.id for m in client.models.list(limit=100).data]
-    for want in ("sonnet", "opus", "haiku"):
-        for mid in models:
-            if want in mid.lower():
-                return mid
-    if not models:
-        raise SystemExit("no Anthropic models available to this key")
-    return models[0]
 
 
 def _judge_prompt(label_a: str, qid_a: str, label_b: str, qid_b: str) -> str:
@@ -66,13 +64,16 @@ def _judge_prompt(label_a: str, qid_a: str, label_b: str, qid_b: str) -> str:
     )
 
 
-def _judge(client, model: str, label_a, qid_a, label_b, qid_b) -> dict:
-    msg = client.messages.create(
-        model=model,
-        max_tokens=200,
-        messages=[{"role": "user", "content": _judge_prompt(label_a, qid_a, label_b, qid_b)}],
-    )
-    text = "".join(block.text for block in msg.content if block.type == "text").strip()
+async def _judge(llm: Any, label_a: str, qid_a: str, label_b: str, qid_b: str) -> dict:
+    try:
+        raw = await llm.complete(
+            _judge_prompt(label_a, qid_a, label_b, qid_b), max_output_tokens=200, temperature=0.0
+        )
+    except RunMustStop:
+        raise  # the run cannot pay for the next call: a stop, not a verdict
+    except Exception as exc:  # noqa: BLE001 - a provider error is not a judgment
+        return {"related": None, "confidence": None, "relation": None, "reason": f"error: {exc}"}
+    text = (getattr(raw, "text", None) or str(raw)).strip()
     if text.startswith("```"):
         text = text.strip("`").split("\n", 1)[-1].rsplit("```", 1)[0]
     try:
@@ -80,6 +81,27 @@ def _judge(client, model: str, label_a, qid_a, label_b, qid_b) -> dict:
     except json.JSONDecodeError:
         data = {"related": None, "confidence": None, "relation": None, "reason": text[:200]}
     return data
+
+
+def group_rates(results: list[dict], group: str) -> dict[str, float]:
+    """One group's yes-rate over the pairs the judge actually judged.
+
+    A provider error or an unparsed reply is not a "no": it is counted apart
+    and left out of the rate's denominator.
+    """
+    rows = [r for r in results if r["group"] == group]
+    errors = [r for r in rows if str(r.get("reason") or "").startswith("error:")]
+    judged = [r for r in rows if r["related"] is not None]
+    yes = [r for r in judged if r["related"] is True]
+    return {
+        "pairs": float(len(rows)),
+        "judged": float(len(judged)),
+        "errors": float(len(errors)),
+        "unparsed": float(len(rows) - len(judged) - len(errors)),
+        "rate": len(yes) / max(len(judged), 1),
+        "mean_degree": sum(r["target_in_degree"] for r in rows) / max(len(rows), 1),
+        "mean_confidence": sum((r["confidence"] or 0.0) for r in yes) / max(len(yes), 1),
+    }
 
 
 def main() -> None:
@@ -93,16 +115,20 @@ def main() -> None:
     )
     parser.add_argument("--hops", type=int, default=3)
     parser.add_argument("--damping", type=float, default=0.5)
-    parser.add_argument(
-        "--model", type=str, default=None, help="Override; else auto-discover a Claude model."
-    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--workers", type=int, default=5, help="Concurrent judge API calls.")
     parser.add_argument("--report-dir", type=Path, default=Path("data/run_reports/mesh_eval"))
+    parser.add_argument(
+        "--spend-limit-usd",
+        type=float,
+        default=None,
+        help="the most this run may spend; default THEOGONY_LLM__SPEND_LIMIT_USD or 5 (PHX-1124)",
+    )
     args = parser.parse_args()
-
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise SystemExit("ANTHROPIC_API_KEY not set")
+    settings = Settings()
+    # Built before the substrate is read, so a provider the limit cannot bound is
+    # refused before any work (PHX-1124).
+    llm = build_named_llm(settings, spend_limit_usd=args.spend_limit_usd)
 
     rng = random.Random(args.seed)
     rt = MeshRuntime.open(args.root.resolve())
@@ -170,19 +196,17 @@ def main() -> None:
     tagged = [("emergent", p) for p in emergent] + [("control", p) for p in control]
     rng.shuffle(tagged)
 
-    import anthropic
-
-    client = anthropic.Anthropic()
-    model = _pick_model(client, args.model)
+    model = llm.model_id
     print(f"workspace: {args.root}  nodes: {n}  model: {model}")
     print(f"judging {len(emergent)} emergent + {len(control)} control pairs (blind)...")
 
-    from concurrent.futures import ThreadPoolExecutor
+    semaphore = asyncio.Semaphore(max(1, args.workers))
 
-    def _one(item: tuple[str, tuple[int, int, float]]) -> dict:
+    async def _one(item: tuple[str, tuple[int, int, float]]) -> dict:
         group, (a, b, score) = item
         ida, idb = index_to_id[a], index_to_id[b]
-        verdict = _judge(client, model, label[ida], qid[ida], label[idb], qid[idb])
+        async with semaphore:
+            verdict = await _judge(llm, label[ida], qid[ida], label[idb], qid[idb])
         return {
             "group": group,
             "a": label[ida],
@@ -197,21 +221,19 @@ def main() -> None:
             "reason": verdict.get("reason"),
         }
 
+    async def _all() -> list[dict]:
+        return list(await asyncio.gather(*(_one(item) for item in tagged)))
+
     t0 = time.perf_counter()
-    with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        results = list(pool.map(_one, tagged))
+    # A stop ends the run with its reason instead of judging on (PHX-1124).
+    results = run_paid(llm, _all)
     print(f"  judged {len(results)} pairs in {time.perf_counter() - t0:.0f}s")
 
-    def _rate(group: str) -> tuple[float, float, float]:
-        rows = [r for r in results if r["group"] == group]
-        yes = [r for r in rows if r["related"] is True]
-        rate = len(yes) / max(len(rows), 1)
-        mean_deg = sum(r["target_in_degree"] for r in rows) / max(len(rows), 1)
-        mean_conf = sum((r["confidence"] or 0.0) for r in yes) / max(len(yes), 1)
-        return rate, mean_deg, mean_conf
-
-    e_rate, e_deg, e_conf = _rate("emergent")
-    c_rate, c_deg, c_conf = _rate("control")
+    e = group_rates(results, "emergent")
+    c = group_rates(results, "control")
+    e_rate, e_deg, e_conf = e["rate"], e["mean_degree"], e["mean_confidence"]
+    c_rate, c_deg, c_conf = c["rate"], c["mean_degree"], c["mean_confidence"]
+    errors = int(e["errors"] + c["errors"])
     lift = e_rate / c_rate if c_rate > 0 else float("inf")
 
     print()
@@ -222,6 +244,10 @@ def main() -> None:
     print(f"{'control':<12}{c_rate:>10.2%}{c_deg:>14.1f}{c_conf:>16.2f}")
     print()
     print(f"LIFT (emergent / control yes-rate): {lift:.2f}x")
+    print(
+        f"judged {e['judged']:.0f} + {c['judged']:.0f}; provider errors {errors}; "
+        f"unparsed {e['unparsed'] + c['unparsed']:.0f} (rates are over judged pairs)"
+    )
     print()
     print("--- sample emergent 'true' judgments ---")
     shown = 0
@@ -236,6 +262,8 @@ def main() -> None:
         "run_id": str(ULID()),
         "workspace": str(args.root),
         "model": model,
+        "spent_usd": round(llm.spent_usd, 4),
+        "spend_limit_usd": llm.limit_usd,
         "n_emergent": len(emergent),
         "n_control": len(control),
         "emergent_yes_rate": e_rate,
@@ -243,6 +271,10 @@ def main() -> None:
         "lift": lift,
         "emergent_mean_target_degree": e_deg,
         "control_mean_target_degree": c_deg,
+        "groups": {"emergent": e, "control": c},
+        # A pair the provider failed on is no judgment; a run with any is failed,
+        # not a lower yes-rate (contract 3).
+        "verdict": "failed" if errors else "ok",
         "results": results,
         "elapsed_s": time.perf_counter() - t0,
     }
@@ -250,6 +282,8 @@ def main() -> None:
     out = args.report_dir / f"emergent_judge_{report['run_id']}.json"
     out.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print(f"\nreport: {out}")
+    if errors:
+        raise SystemExit(f"FAILED: {errors} pairs had no judgment from the provider; see {out}")
 
 
 if __name__ == "__main__":

@@ -274,6 +274,10 @@ async def open_resources(
 
     # Never a reason not to start: an MCP host that gets no handshake learns
     # nothing, and the constellation needs no language model (PHX-1111).
+    # PHX-1136: the configured provider with its fallback and no spend limit. pantheon_ask's
+    # synthesis is one call per question a host asks;
+    # a limit bounds a run, and needs a provider that can price a call's worst
+    # case, which the default (OpenAI) cannot.
     llm, llm_unavailable_reason = build_llm_or_offline(settings)
 
     report_writer = RunReportWriter(settings.run_reports_dir)

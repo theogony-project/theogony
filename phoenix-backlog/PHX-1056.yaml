@@ -1,7 +1,7 @@
 id: PHX-1056
 category: retrieval-quality
 priority: medium
-status: open
+status: done
 generation_target: MESH migration — retrieval defaults (S3/S4)
 title: "Default seed count over-seeds retrieval; narrow seeding measurably outperforms"
 filed_by: Claude Code (seeding-ceiling follow-up, 2026-08-16)
@@ -51,6 +51,14 @@ description: >
   seed count *relative to the working-set depth* (S/k), not S alone. The benchmark
   broke at S/k = 2.0 and worked at 0.4; production sits at 8/30 ~ 0.27.
 
+resolution: >
+  Done 2026-11-29 (docs/etappes/seed_count.md). The default moved to
+  k_seeds=1 in PHX-1099; the Cockpit's mesh route and front end took it in
+  this PR. The two items left are answered on two more mesh kinds. The A/B:
+  material, on 2Wiki 610 against 613 (79 / 82, met), on HotpotQA 500 against
+  537 at k_seeds=8 (29 / 66, p = 0.0002, contradicted); answers (PHX-1139), on HotpotQA k_seeds=1 not significantly behind (44.0% against 42.8%, p = 0.33), on 2Wiki not significantly behind (48.5% against 50.7%, p = 0.11). S as a quantity of its own: mean S 5.24 /
+  11.79 on 2Wiki and 6.45 / 12.91 on HotpotQA at k_seeds 1 / 8, name anchors
+  included (S / top_k 0.105 / 0.236 and 0.129 / 0.258).
 relates_to:
   - PHX-1042   # degree-hub bias — narrow seeding addresses the same symptom
   - PHX-1045   # founding demo — Beat 1 is where this is most visible

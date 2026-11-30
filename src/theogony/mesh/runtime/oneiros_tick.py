@@ -223,6 +223,8 @@ class MeshRuntime:
         # (Do not key on Lance list_versions — that is O(version_count) and can
         # take tens of seconds on busy 100k workspaces.)
         self._csr_cache: EdgeCSR | None = None
+        # The retrieval propagator for the cached CSR (PHX-1137); set by retrieve().
+        self.propagator_cache: tuple[Any, Any] | None = None
         self._csr_cache_key: tuple[int, int, int] | None = None
         # Same cache discipline for edge descriptors (see :meth:`descriptor_index`).
         self._descriptor_cache: dict[tuple[str, str], str | None] | None = None

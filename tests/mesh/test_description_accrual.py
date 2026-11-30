@@ -225,8 +225,14 @@ def _audit_rows(mesh_runtime: MeshRuntime, action: str) -> list[dict]:
 def test_a_later_mention_extends_the_description_with_provenance_and_an_audit_row(
     mesh_runtime: MeshRuntime, tmp_path: Path, compact_every: int
 ) -> None:
+    # The identity vector follows the text here (PHX-1118's arm); the default
+    # since PHX-1119 keeps it, which test_the_identity_vector_can_stay_as_created pins.
     result, reader = _read(
-        mesh_runtime, tmp_path, accrue_descriptions=True, compact_every=compact_every
+        mesh_runtime,
+        tmp_path,
+        accrue_descriptions=True,
+        revise_identity_vector=True,
+        compact_every=compact_every,
     )
     assert result["descriptions_revised"] == 2
     hedin = _hedin(mesh_runtime)
@@ -269,7 +275,7 @@ def test_a_later_mention_extends_the_description_with_provenance_and_an_audit_ro
 def test_with_accrual_off_the_write_path_is_todays(
     mesh_runtime: MeshRuntime, tmp_path: Path
 ) -> None:
-    result, _ = _read(mesh_runtime, tmp_path)
+    result, _ = _read(mesh_runtime, tmp_path, accrue_descriptions=False)
     assert result["descriptions_revised"] == 0
     hedin = _hedin(mesh_runtime)
     assert (
@@ -673,3 +679,19 @@ def test_a_failed_read_says_which_accrual_arm_wrote_what_it_kept(
     assert run["accrue_unnamed"] is False
     assert run["revise_identity_vector"] is False
     assert run["descriptions_declined_unnamed"] == 0
+
+
+def test_accrual_is_on_by_default_with_both_guards() -> None:
+    """PHX-1119: the reader, the replay and the harness accrue by default, only
+    from a mention that names its node, and keep the identity vector as the
+    node was created (PHX-1121's two guards)."""
+    import inspect
+
+    from theogony.mesh.eval.qa_mesh import ingest_cached_readings
+    from theogony.mesh.ingestion.replay import replay_text
+
+    for fn in (MeshParagraphReader.__init__, replay_text, ingest_cached_readings):
+        params = inspect.signature(fn).parameters
+        assert params["accrue_descriptions"].default is True, fn
+        assert params["accrue_unnamed"].default is False, fn
+        assert params["revise_identity_vector"].default is False, fn

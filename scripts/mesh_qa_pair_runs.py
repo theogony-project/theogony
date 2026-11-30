@@ -67,6 +67,26 @@ def main() -> None:
                 f"warning: {failed} calls of {name} failed and score as empty answers",
                 file=sys.stderr,
             )
+    # Behind one name the model may have changed between the two runs (PHX-1125).
+    # Runs since then record what each response says served it; two runs served
+    # by different models are not a pairing of one model.
+    served = {
+        name: {m for m in (run.get("served_by_answer") or {}) if m != "none"}
+        for name, run in (("A", a), ("B", b))
+    }
+    if all("served_by_answer" in run for run in (a, b)):
+        if served["A"] != served["B"]:
+            sys.exit(
+                f"A was served by {sorted(served['A'])} and B by {sorted(served['B'])}; "
+                "not one model behind the name"
+            )
+        print(f"served by {sorted(served['A'])} in both runs")
+    else:
+        print(
+            "warning: a run does not record which model served its answers (before "
+            "PHX-1125); behind the name the model may differ between the runs",
+            file=sys.stderr,
+        )
     qids_a, qids_b = ({x["qid"] for x in run["answers"]} for run in (a, b))
     if qids_a != qids_b:
         sys.exit(

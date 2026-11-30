@@ -13,6 +13,13 @@ The mesh root defaults to ``data/mesh-founding`` so the founding mesh never
 mixes with ``data/mesh-wiki-*`` seeds. Title/author verification failures are
 structured failures: nothing is ingested if any manifest entry mismatches.
 
+Spending (PHX-1126): each source is its own ``theogony mesh ingest``.
+``--spend-limit-usd`` passes the limit to every one of them, so it bounds each
+source's read, not the corpus; with it each read uses the named provider only
+and asks the account first, and a provider whose worst case cannot be priced
+(today every one but DeepSeek) is refused. Without it each read keeps the
+configured fallback and has no limit, as ``mesh ingest`` does.
+
 Embedder alignment (PHX-1031): ``mesh ingest`` reads the embedder from
 ``THEOGONY_EMBEDDING__MODEL_ID`` / ``THEOGONY_EMBEDDING__DIM`` — keep these
 identical between the pilot and the full read, or Tier-2/Tier-3 linking breaks.
@@ -170,7 +177,14 @@ def verify_manifest(works: list[CorpusWork]) -> bool:
     return ok
 
 
-def ingest_work(work: CorpusWork, *, mesh_root: str, raw_dir: Path, paragraphs: int) -> bool:
+def ingest_work(
+    work: CorpusWork,
+    *,
+    mesh_root: str,
+    raw_dir: Path,
+    paragraphs: int,
+    spend_limit_usd: float | None = None,
+) -> bool:
     print(f"\n=== {work.label} (PG {work.gutenberg_id}) ===")
     try:
         raw_path = download_text(work, raw_dir)
@@ -200,6 +214,8 @@ def ingest_work(work: CorpusWork, *, mesh_root: str, raw_dir: Path, paragraphs: 
         "--root",
         mesh_root,
     ]
+    if spend_limit_usd is not None:
+        cmd += ["--spend-limit-usd", str(spend_limit_usd)]
     print("$", " ".join(cmd))
     completed = subprocess.run(  # noqa: S603 — fixed argv, no shell
         cmd, check=False, capture_output=True, text=True
@@ -229,6 +245,12 @@ def main() -> int:
     parser.add_argument("--raw-dir", default=DEFAULT_RAW_DIR, help="Cache dir for raw texts.")
     parser.add_argument("--include-optional", action="store_true", help="Include the Odyssey.")
     parser.add_argument("--only", type=int, default=None, help="Run a single Gutenberg id.")
+    parser.add_argument(
+        "--spend-limit-usd",
+        type=float,
+        default=None,
+        help="passed to every source's `mesh ingest`: the most each read may spend (PHX-1126)",
+    )
     args = parser.parse_args()
 
     works = [w for w in MANIFEST if args.include_optional or not w.optional]
@@ -251,7 +273,13 @@ def main() -> int:
     failures = [
         w
         for w in works
-        if not ingest_work(w, mesh_root=args.mesh_root, raw_dir=raw_dir, paragraphs=paragraphs)
+        if not ingest_work(
+            w,
+            mesh_root=args.mesh_root,
+            raw_dir=raw_dir,
+            paragraphs=paragraphs,
+            spend_limit_usd=args.spend_limit_usd,
+        )
     ]
     print(
         f"\nDone: {len(works) - len(failures)}/{len(works)} works ingested into {args.mesh_root!r}"
