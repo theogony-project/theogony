@@ -18,7 +18,7 @@ from typing import Literal
 import torch
 from pydantic import BaseModel, ConfigDict, Field
 
-from theogony.mesh.retrieval.defaults import DEFAULT_TOP_K
+from theogony.mesh.retrieval.defaults import DEFAULT_STABLE_TIES, DEFAULT_TOP_K
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.storage.edges import STRUCTURAL_DESCRIPTORS, EdgeCSR, descriptor_rank
 
@@ -84,19 +84,27 @@ _PROVENANCE_ANCHORS = 3
 
 
 def top_activations(
-    activation: torch.Tensor, k: int, *, stable_ties: bool = False
+    activation: torch.Tensor, k: int, *, stable_ties: bool = DEFAULT_STABLE_TIES
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """The ``k`` highest activations and their CSR indices, highest first.
 
-    With ``stable_ties`` a full stable sort, not `torch.topk`: equal
-    activations keep CSR order, so the order cannot depend on ``k`` (PHX-1141).
-    One sort per query over the mesh's nodes.
+    With ``stable_ties`` equal activations keep CSR order, so the order cannot
+    depend on ``k`` (PHX-1141). Exact for activations without NaN, and linear:
+    `torch.topk` finds the k-th value, every node at or above it is a
+    candidate, and only the candidates are sorted, stably. A tie that straddles
+    the k-th place therefore keeps the lower CSR positions, where `topk` picks
+    among them in an order of its own.
     """
-    if stable_ties:
+    values, indices = torch.topk(activation, k)
+    if not stable_ties or k == 0:
+        return values, indices
+    kth = values[-1]
+    if torch.isnan(kth):  # k or more NaNs: no threshold to cut at
         values, indices = torch.sort(activation, descending=True, stable=True)
         return values[:k], indices[:k]
-    values, indices = torch.topk(activation, k)
-    return values, indices
+    candidates = torch.nonzero(activation >= kth, as_tuple=True)[0]  # ascending
+    order = torch.sort(activation[candidates], descending=True, stable=True).indices[:k]
+    return activation[candidates[order]], candidates[order]
 
 
 def assemble_constellation(
@@ -110,7 +118,7 @@ def assemble_constellation(
     query: str | None = None,
     frame_routed: bool = False,
     max_edges: int = 200,
-    stable_ties: bool = False,
+    stable_ties: bool = DEFAULT_STABLE_TIES,
 ) -> Constellation:
     """Turn an activation vector into a structured Constellation.
 
@@ -121,10 +129,13 @@ def assemble_constellation(
     read the list front to back — the source-paragraph arm of the answer
     benchmark first of all — spend its budget on whichever seed hashed first.
     ``stable_ties`` orders nodes of equal activation by their CSR position, so
-    a shallower Constellation is always a prefix of a deeper one. Without it
-    `torch.topk` returns ties in an order that depends on ``top_k``: the first
-    50 entities of a 200-deep Constellation were not always the 50 of a
-    50-deep one, and ties are the norm, not the exception (PHX-1141).
+    the entity ranking of a shallower Constellation is a prefix of a deeper
+    one's. Without it `torch.topk` returns ties in an order that depends on
+    ``top_k``: the first 50 entities of a 200-deep Constellation were not
+    always the 50 of a 50-deep one, and ties are the norm, not the exception
+    (PHX-1141). The edges are not a prefix either way: ``max_edges`` does not
+    grow with ``top_k``, so a deeper Constellation can spend the edge budget
+    on entities a shallower one does not hold.
     """
     seed_order = list(seed_indices or ())
     seed_set = set(seed_order)

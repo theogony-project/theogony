@@ -102,7 +102,7 @@ from theogony.mesh.eval.qa_mesh import (
     summarise_by_kind,
     unit_rows,
 )
-from theogony.mesh.retrieval.defaults import DEFAULT_K_SEEDS, DEFAULT_TOP_K
+from theogony.mesh.retrieval.defaults import DEFAULT_K_SEEDS, DEFAULT_STABLE_TIES, DEFAULT_TOP_K
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.seeds.wikidata5m.embedder import BGESmallEnEmbedder
 
@@ -127,9 +127,14 @@ def _retrieve_kwargs(args: argparse.Namespace) -> dict[str, Any]:
         kwargs["name_anchor_max_span"] = args.name_anchor_span
     if args.name_anchor_unicode:
         kwargs["name_anchor_unicode"] = True
-    if args.stable_ties:
-        kwargs["stable_ties"] = True
+    if args.stable_ties is not None:
+        kwargs["stable_ties"] = args.stable_ties
     return kwargs
+
+
+def _stable_ties(args: argparse.Namespace) -> bool:
+    """The tie order the run used, not the flag it was given."""
+    return DEFAULT_STABLE_TIES if args.stable_ties is None else bool(args.stable_ties)
 
 
 def _sizes_only(
@@ -197,7 +202,7 @@ def _sizes_only(
         "k_seeds": args.seeds if args.seeds is not None else DEFAULT_K_SEEDS,
         "name_anchor_span": args.name_anchor_span,
         "name_anchor_unicode": args.name_anchor_unicode,
-        "stable_ties": args.stable_ties,
+        "stable_ties": _stable_ties(args),
         "arms": sizes,
     }
     if matched:
@@ -352,8 +357,10 @@ def main() -> None:
     )
     ap.add_argument(
         "--stable-ties",
-        action="store_true",
-        help="order entities of equal activation by CSR position (PHX-1141)",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="order entities of equal activation by CSR position, or not "
+        "(--no-stable-ties: torch.topk's order); default: the library's (PHX-1141)",
     )
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument(
@@ -424,7 +431,7 @@ def main() -> None:
         f"ticks={runtime.tick_count()} questions={len(questions)} arms={','.join(arms)} "
         f"top_k={args.top_k} passage_k={args.passage_k} "
         f"long_passage_k={args.long_passage_k} k_seeds={k_seeds} "
-        f"-> {len(questions) * len(arms)} calls"
+        f"stable_ties={_stable_ties(args)} -> {len(questions) * len(arms)} calls"
     )
     t = time.perf_counter()
     # One event loop for the preflight and the run; a stop ends the run with its
@@ -549,7 +556,7 @@ def main() -> None:
                     "k_seeds": k_seeds,
                     "name_anchor_span": args.name_anchor_span,
                     "name_anchor_unicode": args.name_anchor_unicode,
-                    "stable_ties": args.stable_ties,
+                    "stable_ties": _stable_ties(args),
                     "seed": args.seed,
                     # who actually answered, per model (PHX-1123)
                     "answered_by": answered,

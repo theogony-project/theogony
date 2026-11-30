@@ -1,0 +1,86 @@
+id: PHX-1141
+category: substrate-retrieval
+priority: low
+status: in_progress
+generation_target: MESH — Constellation assembly (tie order), answer benchmark
+title: "Activation ties rank in another order at another retrieval depth"
+filed_by: Claude Code (2026-11-29, from PHX-1134)
+created_at: 2026-11-29
+description: >
+  Found in PHX-1134: assemble_constellation takes torch.topk(activation,
+  top_k + headroom), and entities whose activations tie come back in a
+  different order at a different depth, so the first 50 entities of a
+  200-deep Constellation are not always the 50 of a 50-deep one, in order.
+  Every measured arm but one uses one depth; the exception is PHX-1134's
+  matched arm B0, extended from a 200-deep retrieval, which carries the
+  caveat in its etappe. Measured 2026-11-29, no model call: a stable sort
+  (ties by CSR position) leaves only 16 of 150 HotpotQA and 7 of 150 2Wiki
+  typed renderings as they were; ties are the norm, so the fix changes almost
+  every measured prompt.
+  Built 2026-11-30: retrieve(stable_ties=...) and
+  assemble_constellation(stable_ties=...) take DEFAULT_STABLE_TIES (False),
+  and top_activations orders the activations exactly as a full stable sort
+  would, in linear time (topk finds the k-th value, the nodes at or above it
+  are sorted stably). The entity ranking of a shallower Constellation is then
+  a prefix of a deeper one's; the edges are not, since max_edges does not grow
+  with top_k, so the matched arm's extension is still not an exact prefix.
+  scripts/mesh_qa_constellation.py takes --stable-ties / --no-stable-ties and
+  records the order a run used. On the meshes of the record CSR position is
+  creation order (node ids are ULIDs, sorted; no two of the 42,025 2Wiki or
+  72,703 HotpotQA CSR nodes share a millisecond), so among tied nodes the
+  older ranks first; that is the stable key under test.
+  The sitting: on data/mesh-2wiki and data/mesh-hotpotqa, the typed
+  Constellation at top_k 50 and k_seeds=1 with the narrow anchors (the
+  defaults), once with --no-stable-ties and once with --stable-ties, on the
+  cached 1,000 questions of each (all of them; the sampling seed has no
+  effect); deepseek-chat named, no fallback, behind the spend limit; SQuAD
+  exact match; the exact two-sided paired sign test. Before the answers, the
+  material of both orders is counted per question with no model call
+  (data/run_reports/phx1141/ties_ceiling.py, which calls build_qa_jobs
+  directly); it is described, not tested. The verdicts come from
+  data/run_reports/phx1141/verdicts.py, written before the sitting: a
+  question whose call failed in either run is left out of the pairs and
+  counted beside them, and the topk run's material length is checked against
+  PHX-1139's one-seed run on every question.
+  What was known when this was written: the topk-order prompts are those of
+  PHX-1139's and PHX-1142's one-seed narrow runs, which the same model has
+  answered (their gold-in-material agrees on all 1,000 questions of each
+  mesh); identical prompts re-asked differ in exact match on 20 to 23 of
+  1,000 questions on 2Wiki and 15 to 17 on HotpotQA. If the topk run's
+  material lengths differ from PHX-1139's, that premise failed and those
+  figures are no noise floor. The stable order's prompts are new. Written
+  before the material count and before any answer:
+  (1) On 2Wiki the stable order does not answer worse, within a margin:
+  contradicted if the topk order is ahead at p < 0.05; met if not
+  contradicted, with at least fifty discordant questions, and the topk
+  order's net lead (better minus worse) under fifteen questions, 1.5 points;
+  undecided otherwise.
+  (2) On HotpotQA the same, by the rule of (1).
+  Consequences, written first. If (1) and (2) are both met, the stable order
+  becomes the default (DEFAULT_STABLE_TIES = True) in this ticket, and the
+  record says from which date its prompts order ties stably: a comparison
+  across that date is of two instruments, as one across a model change is
+  (PHX-1125). --no-stable-ties keeps the topk order reproducible, and the
+  runs record which order they used. Open work then compares across the
+  switch: PHX-1140 (answered in topk order on 2026-11-30), PHX-1144 (whose
+  comparisons are with PHX-1142's and PHX-1143's topk-order figures, so it
+  pins --no-stable-ties or re-answers both arms), and the figures of
+  AGENTS.md, llms.txt and the etappes, all measured in topk order. If either
+  is undecided, the stable order stays an option and the reason is recorded.
+  If either is contradicted, the order of ties carries signal; the
+  hypothesis to test is creation order (older nodes first), and a ticket
+  measures a key without it, a hash of the node id, which is also
+  independent of k.
+remaining: >
+  The material count, the sitting, the etappe, and the default if the
+  consequence above calls for it.
+acceptance: >
+  Ties break on a stable key with the change measured in answers: the
+  sitting above and an etappe that marks each expectation met, contradicted
+  or undecided by its stated figure. A recorded null counts. About 4,000
+  calls, under 1 USD.
+relates_to:
+  - PHX-1134   # where the reordering was found (the matched arm extends from a deeper Constellation)
+  - PHX-1125   # instrument changes across a date
+linked_scripts:
+  - scripts/mesh_qa_constellation.py

@@ -20,6 +20,7 @@ import torch
 from ulid import ULID
 
 from theogony.mesh.retrieval.constellation import assemble_constellation, top_activations
+from theogony.mesh.retrieval.defaults import DEFAULT_STABLE_TIES
 from theogony.mesh.retrieval.retrieve import retrieve
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.schemas import ConsolidatedNode, Edge
@@ -96,6 +97,11 @@ def test_a_shallow_constellation_is_a_prefix_of_a_deep_one(mesh_runtime: MeshRun
     deep = assemble_constellation(mesh_runtime, activation, csr, top_k=40, stable_ties=True)
 
     assert _content_ids(deep)[:10] == _content_ids(shallow)
+    expected = [
+        csr.node_ids[i]
+        for i in sorted(range(len(csr.node_ids)), key=lambda i: (-float(activation[i]), i))
+    ]
+    assert _content_ids(shallow) == expected[:10]
 
 
 def test_the_order_does_not_depend_on_k_at_mesh_scale() -> None:
@@ -109,6 +115,16 @@ def test_the_order_does_not_depend_on_k_at_mesh_scale() -> None:
     assert shallow.tolist() == expected
 
 
+def test_the_linear_form_equals_a_full_stable_sort() -> None:
+    torch.manual_seed(0)
+    for n, k in ((3000, 66), (500, 1), (40, 40), (1000, 216)):
+        activation = torch.randint(0, 5, (n,)).float()  # heavy ties, one straddling the cut
+        values, indices = top_activations(activation, k, stable_ties=True)
+        full_values, full_indices = torch.sort(activation, descending=True, stable=True)
+        assert indices.tolist() == full_indices[:k].tolist()
+        assert values.tolist() == full_values[:k].tolist()
+
+
 def test_the_default_path_is_topk() -> None:
     activation = torch.tensor([0.5, 2.0, 1.0, 3.0])
     values, indices = top_activations(activation, 2)
@@ -118,8 +134,12 @@ def test_the_default_path_is_topk() -> None:
 
 
 def test_the_option_reaches_assembly_through_retrieve() -> None:
-    assert inspect.signature(retrieve).parameters["stable_ties"].default is False
-    assert inspect.signature(assemble_constellation).parameters["stable_ties"].default is False
+    assert DEFAULT_STABLE_TIES is False, "PHX-1141: off until measured in answers"
+    assert inspect.signature(retrieve).parameters["stable_ties"].default is DEFAULT_STABLE_TIES
+    assert (
+        inspect.signature(assemble_constellation).parameters["stable_ties"].default
+        is DEFAULT_STABLE_TIES
+    )
     source = inspect.getsource(retrieve)
     assert "stable_ties=stable_ties" in source
 
@@ -150,6 +170,15 @@ def test_sizes_only_and_answers_pass_the_same_retrieval_options() -> None:
     source = _SCRIPT.read_text(encoding="utf-8")
     assert source.count("retrieve_kwargs = _retrieve_kwargs(args)") == 2
     none = argparse.Namespace(
-        seeds=None, name_anchor_span=None, name_anchor_unicode=False, stable_ties=False
+        seeds=None, name_anchor_span=None, name_anchor_unicode=False, stable_ties=None
     )
     assert harness._retrieve_kwargs(none) == {}  # type: ignore[attr-defined]
+    # --no-stable-ties keeps torch.topk's order reachable after a default flip,
+    # and the run records the order it used, not the flag it was given.
+    off = argparse.Namespace(
+        seeds=None, name_anchor_span=None, name_anchor_unicode=False, stable_ties=False
+    )
+    assert harness._retrieve_kwargs(off) == {"stable_ties": False}  # type: ignore[attr-defined]
+    assert harness._stable_ties(none) is DEFAULT_STABLE_TIES  # type: ignore[attr-defined]
+    assert harness._stable_ties(off) is False  # type: ignore[attr-defined]
+    assert source.count('"stable_ties": _stable_ties(args),') == 2
