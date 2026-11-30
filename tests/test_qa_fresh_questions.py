@@ -126,3 +126,73 @@ def test_overlap_counts_shared_gold_titles() -> None:
         "share_a_gold_title": 1,
         "identical_gold_set": 0,
     }
+
+
+def test_main_refuses_a_release_missing_an_excluded_question_before_the_join(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The join check reads the excluded rows from the release; it must not
+    crash on one that is missing before the refusal can say why."""
+    release = [_row(i) for i in range(6)]
+    excluded = [_row(0), _row(99)]
+    (tmp_path / "release.json").write_text(json.dumps(release), encoding="utf-8")
+    (tmp_path / "excl.json").write_text(json.dumps(excluded), encoding="utf-8")
+    (tmp_path / "corpus.json").write_text(
+        json.dumps(fresh.corpus_of(excluded, " ")), encoding="utf-8"
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "qa_fresh_questions.py",
+            "--dataset",
+            "2wikimultihopqa",
+            "--release",
+            str(tmp_path / "release.json"),
+            "--exclude",
+            str(tmp_path / "excl.json"),
+            "--exclude-corpus",
+            str(tmp_path / "corpus.json"),
+            "--n",
+            "2",
+            "--out-dir",
+            str(tmp_path / "out"),
+        ],
+    )
+    with pytest.raises(SystemExit, match="not in the release"):
+        fresh.main()
+    assert not (tmp_path / "out" / "2wikimultihopqa.json").exists()
+
+
+def test_main_writes_the_questions_file_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = [_row(i) for i in range(8)]
+    (tmp_path / "release.json").write_text(json.dumps(release), encoding="utf-8")
+    (tmp_path / "excl.json").write_text(json.dumps(release[:4]), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "qa_fresh_questions.py",
+            "--dataset",
+            "2wikimultihopqa",
+            "--release",
+            str(tmp_path / "release.json"),
+            "--exclude",
+            str(tmp_path / "excl.json"),
+            "--n",
+            "3",
+            "--out-dir",
+            str(tmp_path / "out"),
+            "--report",
+            str(tmp_path / "out" / "draw.json"),
+        ],
+    )
+    fresh.main()
+    out = tmp_path / "out"
+    mtimes = {p.name: p.stat().st_mtime_ns for p in out.iterdir()}
+    assert mtimes["2wikimultihopqa.json"] >= max(
+        mtimes["2wikimultihopqa_corpus.json"], mtimes["draw.json"]
+    )
+    assert json.loads((out / "draw.json").read_text())["n"] == 3

@@ -101,7 +101,7 @@ acceptance: >
   figure in an etappe. A null counts. Reading about 6,900 passages, about
   4.3 USD at DeepSeek's off-peak price (roughly 3.3 to 5.6; twice that at
   peak, which the notebook refuses to start into), and 2,700 answers, about
-  0.3 USD, against a balance of 5.9 USD that is not topped up.
+  0.1 USD, against a balance of 5.9 USD that is not topped up.
 relates_to:
   - PHX-1143   # the four expectations, on a premise that failed
   - PHX-1142   # the wide anchors

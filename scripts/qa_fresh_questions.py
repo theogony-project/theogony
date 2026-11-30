@@ -119,14 +119,8 @@ def corpus_of(rows: Iterable[dict[str, Any]], join: str) -> list[dict[str, str]]
     return [{"title": t, "text": x} for t, x in seen.items()]
 
 
-def draw(
-    release: list[dict[str, Any]],
-    excluded: list[dict[str, Any]],
-    *,
-    n: int,
-    seed: int,
-) -> list[dict[str, Any]]:
-    """``n`` rows of the release that are not among ``excluded``, in a seeded order."""
+def check_release(release: list[dict[str, Any]], excluded: list[dict[str, Any]]) -> None:
+    """Refuse a release with duplicated ids or without every excluded question."""
     by_id = {row_id(r): r for r in release}
     if len(by_id) != len(release):
         raise SystemExit(f"the release has {len(release) - len(by_id)} duplicated ids; refusing")
@@ -135,8 +129,19 @@ def draw(
         raise SystemExit(
             f"{len(missing)} of the {len(excluded)} excluded questions are not in the release "
             f"(e.g. {missing[:3]}): it is not the release they were drawn from, so "
-            "'unseen' cannot be checked"
+            "'unseen' cannot be checked; delete the release file and fetch the right one"
         )
+
+
+def draw(
+    release: list[dict[str, Any]],
+    excluded: list[dict[str, Any]],
+    *,
+    n: int,
+    seed: int,
+) -> list[dict[str, Any]]:
+    """``n`` rows of the release that are not among ``excluded``, in a seeded order."""
+    check_release(release, excluded)
     gone_ids = {row_id(r) for r in excluded}
     gone_text = {str(r.get("question", "")).strip() for r in excluded}
     pool = [
@@ -214,6 +219,7 @@ def main() -> None:
     excluded = json.loads(args.exclude.read_text(encoding="utf-8"))
     join = JOIN[args.dataset]
     print(f"{args.dataset}: release {len(release)} questions, excluded {len(excluded)}")
+    check_release(release, excluded)
     if args.exclude_corpus:
         share, found = join_check(
             release, excluded, json.loads(args.exclude_corpus.read_text(encoding="utf-8")), join
@@ -231,9 +237,6 @@ def main() -> None:
     drawn = draw(release, excluded, n=args.n, seed=args.seed)
     corpus = corpus_of(drawn, join)
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    # The corpus first: the questions file is what marks a draw as done.
-    _write(args.out_dir / f"{args.dataset}_corpus.json", corpus)
-    _write(args.out_dir / f"{args.dataset}.json", drawn)
     types: dict[str, int] = {}
     for row in drawn:
         types[str(row.get("type"))] = types.get(str(row.get("type")), 0) + 1
@@ -242,6 +245,9 @@ def main() -> None:
         f"drew {len(drawn)} unseen questions (seed {args.seed}), "
         f"{len(corpus)} passages, types {types}; against the excluded: {touch}"
     )
+    # The corpus first and the questions file last: the questions file is what
+    # marks a draw as done.
+    _write(args.out_dir / f"{args.dataset}_corpus.json", corpus)
     if args.report:
         _write(
             args.report,
@@ -254,6 +260,7 @@ def main() -> None:
                 "overlap": touch,
             },
         )
+    _write(args.out_dir / f"{args.dataset}.json", drawn)
 
 
 if __name__ == "__main__":
