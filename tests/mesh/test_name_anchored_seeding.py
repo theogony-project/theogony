@@ -246,3 +246,23 @@ def test_raw_spans_reach_retrieve_and_the_harness() -> None:
     assert '"--name-anchor-raw-spans"' in source
     assert 'kwargs["name_anchor_raw_spans"] = True' in source
     assert source.count('"name_anchor_raw_spans": args.name_anchor_raw_spans,') == 2
+
+
+def test_raw_spans_keep_digits_and_one_space(mesh_runtime: MeshRuntime) -> None:
+    """Joined tokens skip the digits between words, so a name with a number in
+    it was asked without it; the raw span keeps it, and a doubled space in the
+    question is asked as one."""
+    trophy = _node(
+        mesh_runtime,
+        "The 2000 ICC KnockOut Trophy — a cricket tournament",
+        ["The 2000 ICC KnockOut Trophy"],
+    )
+    other = _node(mesh_runtime, "Zeus — King of the gods", ["Zeus"])
+    csr = _csr(mesh_runtime, [trophy, other])
+    question = "Who won The 2000 ICC  KnockOut Trophy?"
+
+    joined = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6)
+    raw = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6, raw_spans=True)
+
+    assert csr.id_to_index[trophy] not in joined
+    assert csr.id_to_index[trophy] in raw

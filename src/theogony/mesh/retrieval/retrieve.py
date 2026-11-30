@@ -276,10 +276,13 @@ def _name_anchor_seeds(
     # both default to the measured path.
     #
     # `raw_spans` (PHX-1145) looks a span up as the question wrote it, from its
-    # first token's start to its last token's end, so the label index folds it
-    # exactly as it folded the label: "O.K. Connery" becomes `ok connery` on
-    # both sides, where the joined tokens ask `o k connery`, and a dash leaves
-    # the same double space in both. The default joins the tokens.
+    # first token's start to its last token's end, with runs of whitespace made
+    # one space, so the label index folds it exactly as it folded the label:
+    # "O.K. Connery" becomes `ok connery` on both sides, where the joined tokens
+    # ask `o k connery`, and a spaced dash leaves the same double space in both.
+    # It also keeps what the tokens skip between them, digits above all: "The
+    # 2000 ICC KnockOut Trophy" is asked as written, not as `the icc knockout
+    # trophy`. The default joins the tokens.
     pattern = r"[^\W\d_][\w'-]*" if unicode_tokens else r"[A-Za-z][A-Za-z'-]*"
     found = list(re.finditer(pattern, query or ""))
     tokens = [m.group(0) for m in found]
@@ -292,7 +295,8 @@ def _name_anchor_seeds(
             if all(word.lower() in _QUESTION_WORDS for word in window):
                 continue
             if raw_spans:
-                spans.append((query or "")[found[start].start() : found[start + size - 1].end()])
+                raw = (query or "")[found[start].start() : found[start + size - 1].end()]
+                spans.append(re.sub(r"\s+", " ", raw))
             else:
                 spans.append(" ".join(window))
     if not spans:

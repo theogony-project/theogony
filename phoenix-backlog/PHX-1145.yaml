@@ -18,11 +18,16 @@ description: >
   stores "O.K. Connery" as `ok connery` while the joined tokens ask
   `o k connery`, and it keeps a double space where "To Mary – with Love" had
   a dash.
-  Built 2026-11-30 (17797e7): retrieve(name_anchor_raw_spans=True), and
+  Built 2026-11-30: retrieve(name_anchor_raw_spans=True), and
   --name-anchor-raw-spans in scripts/mesh_qa_constellation.py, look a span up
   as the question wrote it, from its first token's start to its last token's
-  end, so the index folds it with the same function as the label. Off by
-  default.
+  end, with runs of whitespace made one space, so the index folds it with the
+  same function as the label. That also keeps what the tokens skip between
+  them, digits above all ("The 2000 ICC KnockOut Trophy" was asked as `the icc
+  knockout trophy`), and it changes the folding of at least one span on 123
+  of the 1,000 2Wiki questions at span 6 (127 at span 14) and on 172 of the
+  HotpotQA ones (222), counted from the question text before this was
+  committed: not a handful of questions. Off by default.
   The measurement, on data/mesh-2wiki and data/mesh-hotpotqa, the cached
   1,000 questions of each (all of them; the sampling seed has no effect), the
   typed Constellation at top_k 50, k_seeds=1, name anchors in any script.
@@ -30,33 +35,47 @@ description: >
   and r14, raw spans of at most 6, 9 and 14 tokens. First the material of all
   four, counted per question with no model call
   (data/run_reports/phx1145/spans_ceiling.py, which calls build_qa_jobs
-  directly). Then one answer sitting per mesh, w6 against the setting chosen
-  by the rule below: deepseek-chat named, no fallback, behind the spend
-  limit; SQuAD exact match; the exact two-sided paired sign test. The
-  verdicts come from data/run_reports/phx1145/verdicts.py, written before the
-  count. What was known: w6's material and answers on 2Wiki (PHX-1140's w1,
-  the same prompts), and that re-asking those prompts changes the exact
-  match of 28 to 35 2Wiki questions. Written before the material count and
-  before any answer:
+  directly). Then, if the rule below chooses a setting, one answer sitting
+  per mesh, w6 against it: deepseek-chat named, no fallback, behind the spend
+  limit; SQuAD exact match; the exact two-sided paired sign test. The rule is
+  applied by data/run_reports/phx1145/choose.py and the verdicts by
+  verdicts.py, both written before the count; verdicts.py recomputes the
+  choice, asserts that each run's ceilings agree with the count, and checks
+  w6's material against PHX-1140's w1 (2Wiki) and PHX-1142's wide (HotpotQA).
+  What was known: w6's prompts are those of PHX-1140's w1 and PHX-1142's wide
+  runs, which the same model has answered; re-asking them changes the exact
+  match of 27 to 35 2Wiki questions (net at most 9) and 23 HotpotQA ones (15
+  to 17 on the narrow prompts). A read-only lookup of the seven questions'
+  spans in the 2Wiki label index, made by the reviewer of this registration,
+  found each name matching one label at the limit predicted below, so (M1)
+  tests only whether a seeded node reaches the top 50, and no limit below 14
+  can hold all seven. Written before the material count and before any
+  answer:
   (M1) On 2Wiki, r6's material holds the gold on the two questions of the two
   punctuation names, r9's also on the four questions of the names of seven
   to nine tokens, and r14's on all seven. Contradicted if any of these fails.
-  (M2) On each mesh, each raw setting's material misses the gold on at most
-  three questions w6's holds. Contradicted if more.
-  The rule for the span limit, written first: the smallest of 6, 9 and 14 at
-  which the raw spans hold the gold on all seven with (M2) met on both
-  meshes; if none does, the largest that meets (M2) on both.
+  (M2), for each raw setting: on each mesh its material misses the gold on at
+  most three questions w6's holds. Met for a setting if both meshes are within
+  the bound; contradicted for it otherwise.
+  The rule for the span limit, written first: 14 if r14 holds the gold on all
+  seven and meets (M2); otherwise the largest of 6, 9 and 14 that meets (M2);
+  if none does, no setting is chosen and there is no sitting.
   (A) On each mesh, the chosen setting does not answer worse than w6:
   contradicted if w6 is ahead at p < 0.05, or if w6's net lead (better minus
-  worse) is ten questions or more; met otherwise. A change that reaches a
-  handful of questions cannot gather fifty discordant ones, so this bound
-  replaces the fifty-discordant rule here (as PHX-1143 did).
-  Consequences, written first. If (M1), (M2) and (A) are met, raw spans at
-  the chosen limit join the wide anchors as the option PHX-1144 measures for
-  a default. If (M2) or (A) is contradicted, raw spans stay a separate option
-  and PHX-1144 measures PHX-1142's setting. A contradicted (M1) means the
-  trace's account of the seven is wrong, and it is reported. No default
-  changes here.
+  worse) is twelve questions or more; met otherwise. A run with any failed
+  call gets no verdict. Under re-asking noise alone a net of twelve or more
+  comes up 0.5% to 2% of the time per mesh at 23 to 35 discordant questions,
+  4% at 45 and 8% at 60, if the change moves more answers. The fifty-discordant rule is
+  replaced by this bound because a change that moves few answers cannot
+  gather fifty discordant questions (PHX-1142); PHX-1143 used a bound too,
+  contradicted by eleven or more.
+  Consequences, written first. If the chosen setting meets (M2) and (A) on
+  both meshes, raw spans at that limit join the wide anchors as the option
+  PHX-1144 measures for a default; a contradicted (M1) beside them is
+  reported as an error in the trace's account of the seven and does not
+  change that. If (A) is contradicted on either mesh, or no setting is
+  chosen, raw spans stay a separate option and PHX-1144 measures PHX-1142's
+  setting. No default changes here.
 remaining: >
   The material count, the sitting, the etappe.
 acceptance: >
