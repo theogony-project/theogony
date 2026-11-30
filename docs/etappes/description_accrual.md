@@ -50,6 +50,12 @@ Parma, 72 → 81 mentions, the 11 moved onto it all wrong. The guards are
 PHX-1121.*
 
 **Status:** 2026-10-26, measured once (two meshes, one sitting); PHX-1118 closed.
+**Since:** 2026-11-29, PHX-1135 held the guarded build's material to equal
+length on this corpus: there the accrual build is not told apart from the
+build without accrual given as much text in more entities (53.0% against
+51.1%, 80 / 61, p = 0.13), and the guarded build's material is 60% longer than the build without
+accrual (this etappe's unguarded build is still not counted)
+([`accrual_equal_length_2wiki.md`](accrual_equal_length_2wiki.md)).
 **Instrument:** `scripts/mesh_qa_mesh_ingest.py` (with `--accrue-descriptions`
 for the on arm) built `data/mesh-2wiki-off` and `data/mesh-2wiki-on` from the
 cached readings `data/raw/qa_bench/kadmos_readings_2wikimultihopqa.jsonl`;

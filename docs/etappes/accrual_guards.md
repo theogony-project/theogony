@@ -44,6 +44,12 @@ sitting. PHX-1121 done. The same evening PHX-1133 measured the pair on
 HotpotQA: no mention moved, and the typed Constellation went from 44.0% to
 48.2% (68 / 26) ([`accrual_hotpotqa.md`](accrual_hotpotqa.md)); at equal length it
 still leads, 67 / 43 ([`accrual_equal_length.md`](accrual_equal_length.md)).
+**Since:** 2026-11-29, PHX-1135 answered this corpus's two typed arms again
+and held them to equal length. The guarded gain came back as +4.1 (82 / 41),
+the arm without accrual answering 27 / 9 better than in this sitting on the
+same ceilings; at equal length the accrual build is not told apart from the
+build without accrual given as much text in more entities, 53.0% against
+51.1% (80 / 61, p = 0.13) ([`accrual_equal_length_2wiki.md`](accrual_equal_length_2wiki.md)).
 **Instrument:** `scripts/mesh_qa_mesh_ingest.py --accrue-descriptions` (guard 1
 is its default; `--keep-identity-vector` adds guard 2; `--accrue-unnamed`
 gives PHX-1118's arm) built `data/mesh-2wiki-named` and

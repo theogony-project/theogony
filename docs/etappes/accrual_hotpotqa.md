@@ -152,6 +152,11 @@ discordant questions are three times that.
 | dates, EM | 13.0 → 24.1 (7 / 1, p = 0.07; 54 questions) | 27.2 → 39.2 (19 / 4, p = 0.003; 125) |
 | mentions moved | 0 of 43,118 | 0 of 87,431 |
 
+
+Since 2026-11-29: at equal length the 2Wiki gain is not told apart from the
+build without accrual given as much text in more entities (53.0% against 51.1%, 80 / 61, p = 0.13;
+[`accrual_equal_length_2wiki.md`](accrual_equal_length_2wiki.md)); on HotpotQA it holds, smaller (67 / 43;
+[`accrual_equal_length.md`](accrual_equal_length.md)).
 The two sittings are different in time, corpus and pool; the figures sit side
 by side, not paired. On 2Wiki the dates also rose most, but on 54 questions
 and not told apart from chance; here the rise is clear.

@@ -75,6 +75,9 @@ resolution: >
   guard withholds, and how much of the gain the length buys.
   2026-11-29: at equal material length the gain holds, smaller: 47.8% against
   45.4% (67 / 43, p = 0.03; PHX-1134, docs/etappes/accrual_equal_length.md).
+  2026-11-29: PHX-1135 -- at equal length, on the guarded build, the 2Wiki gain is
+  not told apart from the build without accrual given as much text in more
+  entities (53.0% against 51.1%, 80 / 61, p = 0.13; docs/etappes/accrual_equal_length_2wiki.md).
 relates_to:
   - PHX-1118   # the accrual, measured on 2Wiki
   - PHX-1121   # the guards the build uses
