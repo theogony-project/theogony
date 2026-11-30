@@ -64,7 +64,25 @@ description: >
 resolution: >
   Both reported causes are fixed and verified on main: `merge_edge_deltas` is keyed by `(source, target, relation_descriptor)` and folds full-triple duplicates to the strongest weight, Hebbian deltas carry an optional relation so an unnamed delta cannot retype an existing edge, and `DEFAULT_MAX_OUT_DEGREE` is 10,000 (doctrine's lowest tier) instead of 64 — a tick now lands exactly on the distinct-triple count (smoke 152 → 79, founding 27,824 → 18,148), covered by tests/mesh/test_tick_preserves_typed_edges.py (5 passing). Still open, exactly as the ticket names it: per-tier cap indexing, the companion weight-sum cap, and the admission rule that a new edge must be strictly stronger than the weakest incumbent (MESH_SUBSTRATE §3).
 remaining: >
-  The three items the YAML itself names as "Still not implemented, and deliberately left open rather than pretended": (a) per-tier cap indexing — MESH_SUBSTRATE §3's caps indexed by node tier (10,000 for a Tier-0 chunk rising to 1,000,000 for a Tier-3 hub) are still a single flat `DEFAULT_MAX_OUT_DEGREE = 10_000` applied to every node (src/theogony/mesh/storage/edges.py:298, 300-325); (b) "the companion weight-sum cap" — `enforce_saturation` caps out-degree count only, never the sum of outgoing weights; (c) "the admission rule that a new edge must be strictly stronger than the weakest incumbent before it displaces anything" — no admission check exists; the code truncates by weight rank after the fact, which the docstring concedes "is the same intent applied bluntly" (edges.py:310-315). No follow-up ticket in phoenix-backlog/ carries this work.
+  As of 2026-11-29 on origin/main, both reported causes are fixed (commit
+  9ea8088; tests/mesh/test_tick_preserves_typed_edges.py, 5 tests). The three
+  items this ticket lists as "Still not implemented" are unchanged:
+  (a) Per-tier cap indexing. MESH_SUBSTRATE §3 sets count caps of 10,000 /
+  50,000 / 200,000 / 1,000,000 for tiers 0-3. The code has one flat
+  `DEFAULT_MAX_OUT_DEGREE = 10_000` for every node
+  (src/theogony/mesh/storage/edges.py:530-536).
+  (b) The companion weight-sum cap (S, 5·S, 20·S, 100·S). `enforce_saturation`
+  (edges.py:539-563) caps only the outgoing count, plus `w_max` per edge.
+  Since PHX-1106, S has a value (the renormalisation set point, 0.9 of the
+  starting mass, oneiros_tick.py renorm step), but nothing bounds a node's
+  weight sum.
+  (c) The admission rule from MESH_SUBSTRATE.md:377, that a new edge must be
+  strictly stronger than the weakest incumbent at a saturated node. There is
+  no admission check. The tick truncates by weight rank after the merge
+  (oneiros_tick.py:576, consolidation.py:920).
+  The `enforce_saturation` docstring says "Two parts" but names three.
+  PHX-1104 and PHX-1106 do not carry this work, and neither does any other
+  ticket in phoenix-backlog/.
 linked_prs:
   - "209"
   - "9ea8088"

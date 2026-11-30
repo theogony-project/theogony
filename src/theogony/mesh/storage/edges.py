@@ -541,7 +541,7 @@ def enforce_saturation(
 ) -> list[Edge]:
     """Per-source-node cap on outgoing count; drop lowest-weight edges first.
 
-    Two parts of the doctrinal rule are **not** implemented and remain open: the
+    Three parts of the doctrinal rule are **not** implemented and remain open: the
     per-tier indexing above, the companion weight-sum cap, and the admission rule
     that a new edge must be strictly stronger than the weakest incumbent before it
     can displace anything. This truncates by weight instead, which is the same

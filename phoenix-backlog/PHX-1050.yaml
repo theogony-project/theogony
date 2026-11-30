@@ -1,7 +1,7 @@
 id: PHX-1050
 category: substrate-storage
 priority: high
-status: open
+status: done
 generation_target: MESH migration — storage discipline (blocks full read on operator hardware)
 title: "Lance write amplification: one version per edge append — 29 GB for a 15k-edge mesh"
 filed_by: Claude Code (founding-mesh live operation, 2026-07-16)
@@ -26,6 +26,25 @@ description: >
   Sibling of PHX-1037 (incremental CSR + compaction); measured evidence
   complements PHX-1047/1048/1049 from the same live run.
 
+resolution: >
+  Done (audit 2026-11-29). Both parts of the fix shipped under later tickets.
+  (1) Batching: PR #208 (80e15ad, PHX-1057) buffers the reader's edges. It
+  writes them as one Lance append when a paragraph's 'stored' stage ends
+  (`_flush_edges`, src/theogony/mesh/ingestion/kadmos_v2.py:1039), or sooner
+  every 512 edges (`_EDGE_FLUSH_BATCH`, kadmos_v2.py:63). Measured at 119 ms
+  per edge against 0.01 s for 180 edges in one batch; 'stored' went from ~21 s
+  to 0.01 s per paragraph. (2) Table maintenance: PR #215 (2d3edff, PHX-1060)
+  added `EdgeStore.prune_history` (src/theogony/mesh/storage/edges.py:863),
+  which runs `optimize(cleanup_older_than=retention)` (fragment compaction and
+  version cleanup) from the Oneiros tick
+  (src/theogony/mesh/runtime/oneiros_tick.py:638). It covers mesh_edges and
+  edge_metadata, and edge_dedup_index since PHX-1082. The retention window is
+  the operator option `--keep-versions-hours` (src/theogony/mesh/cli.py:424,
+  default 0.0). `MeshRuntime.compact()` runs the same upkeep outside a tick
+  (PHX-1110). Footprint recorded since: founding mesh, 1,210 paragraphs, 5,002
+  nodes / 94,490 edges, 254 MB on disk
+  (docs/etappes/vision_claims_ledger.json). The 400-node demo mesh was not
+  measured again after the fix.
 relates_to:
   - PHX-1037
   - PHX-1045
