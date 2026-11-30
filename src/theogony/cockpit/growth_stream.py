@@ -68,6 +68,10 @@ async def _cockpit_argus_dispatch_session(
 ) -> AsyncIterator[ArgusAgent]:
     """Mirror ``argus_dispatch_session`` plus writing each ingest report to disk."""
     audit_path = settings.data_dir / "audit.sqlite"
+    # PHX-1136: the configured provider with its fallback and no spend limit. A dispatch batch
+    # the operator starts, bounded by its size;
+    # a limit bounds a run, and needs a provider that can price a call's worst
+    # case, which the default (OpenAI) cannot.
     llm = build_llm_from_settings(settings)
     embedder = LocalSentenceTransformerEmbedder(
         model_id=settings.embedding.model_id,

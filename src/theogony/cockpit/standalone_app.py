@@ -57,6 +57,10 @@ def _standalone_settings() -> Settings:
 
 
 def _standalone_llm(settings: Settings) -> LLMProvider:
+    # PHX-1136: the configured provider with its fallback and no spend limit. The standalone
+    # cockpit answers one operator request at a time;
+    # a limit bounds a run, and needs a provider that can price a call's worst
+    # case, which the default (OpenAI) cannot.
     try:
         llm = build_llm_from_settings(settings)
     except (ValueError, ImportError, NotImplementedError) as exc:

@@ -296,3 +296,8 @@ dispute marker, which are only structurally at odds.
 
 In the aggregate, that is a trade, not a gain. As a mechanism, it is the
 difference between provably ineffective and demonstrably effective.
+
+*Since 2026-11-29 (PHX-1126) `scripts/mesh_contradictions.py` builds its adjudicator with `build_named_llm`, behind `--spend-limit-usd` and without the fallback. A provider that cannot price a call's worst case — today every one but DeepSeek — is refused, so a re-run names DeepSeek, or waits until the provider used here can be priced. `--replay <findings.json>` repeats
+the recorded verdicts without a provider, and a stopped run keeps its findings in a `.jsonl` that
+`--replay` also takes.*
+

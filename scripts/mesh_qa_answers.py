@@ -35,6 +35,7 @@ from theogony.mesh.eval.qa_answers import (
     ARMS,
     answer_dataset,
     models_that_answered,
+    models_that_served,
     summarise_qa_answers,
 )
 from theogony.mesh.eval.qa_datasets import DATASETS, load_dataset
@@ -191,6 +192,7 @@ def main() -> None:
                     "timing_s": timing,
                     # who actually answered, per model (PHX-1123)
                     "answered_by": models_that_answered(results),
+                    "served_by_answer": models_that_served(results),
                     # what it cost, and the model the provider says served the name (PHX-1124)
                     "spent_usd": round(llm.spent_usd, 4),
                     "spend_limit_usd": llm.limit_usd,
@@ -206,6 +208,7 @@ def main() -> None:
                             "f1": r.f1,
                             "gold_in_context": r.gold_in_context,
                             "model": r.model,
+                            "served_model": r.served_model,
                         }
                         for r in results
                     ],

@@ -1,7 +1,7 @@
 id: PHX-1125
 category: evaluation-integrity
 priority: high
-status: open
+status: done
 generation_target: Answer harnesses, the mention audit's judge, the measurement record (docs/etappes/)
 title: "deepseek-chat is a name, not a model: what answered under it changed between measurements"
 filed_by: Claude Code (2026-11-10, while building PHX-1124)
@@ -28,6 +28,25 @@ acceptance: >
   that compares figures across sittings says the model behind the name may
   differ. A decision, recorded, whether measurements name deepseek-flash from
   now on.
+resolution: >
+  Done 2026-11-29 (docs/etappes/model_behind_the_name.md). The answer
+  harnesses (scripts/mesh_qa_constellation.py, scripts/mesh_qa_answers.py)
+  record per answer served_model, the model the response names
+  (LLMResult.served_model_id), beside the name asked for, and count them in
+  the run file under served_by_answer; the mention audit's judge records it
+  per verdict; scripts/mesh_qa_pair_runs.py refuses two runs served by
+  different models and warns when a run is older and does not say. The
+  etappe sets DeepSeek's change log, read on 2026-11-29, against every sitting
+  of the record, and names the three comparisons that span the 2026-10-17
+  upgrade; the sentences of AGENTS.md, README.md and llms.txt that compare
+  September with October, and the two etappes they come from, say so. The
+  decision, recorded: measurements keep asking for deepseek-chat while it
+  answers -- the record's instrument is its non-thinking mode, and a request
+  for deepseek-flash may select another mode -- and a switch, when the name
+  stops answering, comes with a calibration sitting of both names first.
+  Deviation from the acceptance: the per-etappe statement of dates and served
+  model is one table in the new etappe, with a note in the two etappes whose
+  comparisons span the upgrade, rather than a line in every etappe.
 relates_to:
   - PHX-1123   # whose answered_by records the requested name
   - PHX-1124   # which records the served model and prices by it

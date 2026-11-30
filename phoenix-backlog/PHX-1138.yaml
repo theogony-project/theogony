@@ -1,0 +1,37 @@
+id: PHX-1138
+category: substrate-runtime
+priority: medium
+status: done
+generation_target: src/theogony/mesh/retrieval/retrieve.py, src/theogony/mesh/storage/nodes.py
+title: "Name-anchor seeding read the label index and hydrated nodes once per capitalised span"
+filed_by: Claude Code (2026-11-29)
+created_at: 2026-11-29
+description: >
+  After PHX-1137 the largest part of a retrieval was the name-anchor seeding:
+  _name_anchor_seeds called find_consolidated_by_labels once per capitalised
+  span of the question, about twelve per question, and each call read the
+  label index and then hydrated the matching nodes in a query of its own --
+  132 reads for eleven questions, 1.74 s, 158 ms a question on the HotpotQA
+  mesh. AGENTS.md contract 7 again: one transaction per item where one per
+  batch does.
+acceptance: >
+  One read of the label index for all spans and one hydration; every span's
+  nodes exactly those its own lookup returned (a test against
+  find_consolidated_by_labels, a label with more matches than the limit and a
+  node named by two of its labels included); retrievals on the measured meshes
+  unchanged to the bit against main; the time measured.
+resolution: >
+  Done 2026-11-29. NodeStore.label_matches reads the index once with an IN
+  filter and keeps each label's first `limit` rows in the order the read
+  returns them, deduplicated; _name_anchor_seeds hydrates the union once. On
+  the 150 + 150 retrievals of PHX-1137, against main: every rendering and
+  every activation identical to the bit; time per retrieval 0.457 s -> 0.324 s
+  on HotpotQA and 0.296 s -> 0.215 s on 2Wiki, 4.6 and 3.7 times main's
+  (data/run_reports/phx1138/new1138.json). find_consolidated_by_labels, which
+  the eager linker's candidate selection depends on, is unchanged.
+relates_to:
+  - PHX-1137   # the step before this
+  - PHX-1081   # the narrowest-span-first ordering this keeps
+linked_scripts:
+  - src/theogony/mesh/retrieval/retrieve.py
+  - src/theogony/mesh/storage/nodes.py

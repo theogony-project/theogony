@@ -1,7 +1,7 @@
 id: PHX-1126
 category: evaluation-integrity
 priority: medium
-status: open
+status: done
 generation_target: scripts/mesh_emergent_judge.py, scripts/mesh_contradictions.py, scripts/mesh_consolidate.py, theogony mesh ingest
 title: "Four paid paths run without the spend limit, and three with the fallback"
 filed_by: Claude Code (2026-11-10, from the PHX-1124 review)
@@ -22,6 +22,35 @@ acceptance: >
   its docstring why it does not (an interactive path, a free provider); the
   static test of tests/test_measurements_name_their_model.py lists every
   script that calls a paid model, so a new one cannot be left out by hand.
+resolution: >
+  Done 2026-11-29. scripts/mesh_contradictions.py, scripts/mesh_consolidate.py
+  and scripts/mesh_emergent_judge.py build their provider with
+  build_named_llm, take --spend-limit-usd and run through run_paid, so a stop
+  ends the run with its reason; mesh_consolidate.py shares one limited
+  provider between adjudicator and describer, so one limit bounds the pass.
+  The judge no longer calls the Anthropic SDK with an auto-discovered model:
+  it judges with the model the settings name, which build_named_llm accepts
+  only where a call's worst case can be priced (DeepSeek today), and its
+  report records the model and the spend. The LLM adjudicators of the
+  contradiction and consolidation passes and the describer caught every
+  exception as an uncertain verdict or an empty description, a stop
+  included, so a run past its limit would have recorded the rest as
+  uncertain; they now let RunMustStop through. `theogony mesh ingest` takes
+  --spend-limit-usd (the named provider, the preflight, the limit) and says
+  in its docstring why it keeps the fallback without it: a user's own read
+  with their own key, and the default provider (OpenAI) cannot price a call's
+  worst case; scripts/build_founding_mesh.py, which drives mesh ingest once
+  per source, passes the same flag through. Both passes hand out what they
+  have paid for before a stop can end them: the consolidation pass its
+  verdicts (written where --verdicts replays them), the contradiction pass
+  each finding (appended to a JSONL --replay takes). The judge counts a
+  provider error or an unparsed reply apart instead of as a "no", and writes
+  a run with any error as failed. tests/test_measurements_name_their_model.py
+  finds every script that builds a provider or drives a paid command and
+  fails on one it does not list. Found by the review and left out of scope:
+  the Gen-1 and interactive paths in src/ that still build the provider with
+  its fallback and no limit, now PHX-1136.
 relates_to:
   - PHX-1124   # the limit these paths lack
   - PHX-1123   # the fallback three of them still use
+  - PHX-1136   # the paths in src/ this left
