@@ -85,9 +85,13 @@ class MeshAuditLog:
         paragraphs (PHX-1061). In isolation the same call measures 3.1 ms, which
         is why this never showed up outside a full run.
 
-        The row is built here, not at flush time, so `id` and `recorded_at`
-        record when the event happened rather than when it was written. Reads on
-        this log flush first, so a staged row is never invisible to a caller.
+        The row is built here, not at flush time, so `recorded_at` records when
+        the event happened rather than when it was written, and orders the rows;
+        `list_recent` sorts by it. The `id` is a ULID: unique, and ordered by its
+        millisecond, but within one millisecond by random bits, so two rows
+        staged in the same millisecond can compare out of order (PHX-1130).
+        Reads on this log flush first, so a staged row is never invisible to a
+        caller.
         """
         row_id, row = self._row(action, detail)
         self._staged.append(row)
