@@ -1,0 +1,139 @@
+id: PHX-1140
+category: evaluation
+priority: medium
+status: done
+generation_target: MESH — retrieval seeding (k_seeds, name anchors), answer benchmark
+title: "One seed costs 2Wiki's questions that name their answer"
+filed_by: Claude Code (2026-11-29, from PHX-1139)
+created_at: 2026-11-29
+description: >
+  Read after the fact in PHX-1139 (docs/etappes/seed_count.md): on the 479
+  2Wiki questions that name their answer (comparison and bridge_comparison),
+  k_seeds=8 holds the gold on 58 questions one seed's material misses (2 the
+  other way) and answers better, 66 / 32 (p = 0.0008), while on the 521 that
+  do not name it one seed holds more, 77 / 24 in material (43 / 31 in
+  answers, p = 0.20).
+  The trace, 2026-11-30, no model call, from main at be95e5a
+  (data/run_reports/phx1140/trace.py, seats.py): on all 58 one of the extra
+  vector seeds carries the gold, its text naming it. The earliest such seed is
+  the runner-up of the MMR order (position 2) on 54, position 3 on 3 and 5 on
+  1; it took a weight-class guarantee seat on 41 and an MMR seat on 17. It is
+  the named entity's own node on 45 and a neighbour whose description names
+  it (an actor, a director) on 13; the named entity's own node is among the
+  eight seeds on 50. The questions name two entities; one seed seats one of
+  them, the name anchors should seed the other and do not. PHX-1142's wider
+  anchors (spans of six words, any script) reach the gold on 51 of the 58 at
+  one seed and lose none. The other 7 are names the wider anchors cannot read
+  either: five are longer than six words ("Music For The Advancement Of Hip
+  Hop", "Le Foto Proibite Di Una Signora Per Bene", "The Last Paradises: On
+  The Track Of Rare Animals", "Una Prostituta Al Servizio Del Pubblico E In
+  Regola Con Le Leggi Dello Stato", "Wherever I Lay My Hat (That'S My Home)"),
+  and on two the label normaliser and the anchor tokenizer disagree: "O.K.
+  Connery" is stored as "ok connery" and asked as "o k connery", "To Mary –
+  with Love" stored with a double space where the dash was.
+  The sitting, 2Wiki only, on the cached 1,000 questions (all of them; the
+  sampling seed has no effect): the typed Constellation at top_k 50 answers
+  four times, at k_seeds=1 and k_seeds=8, each with the narrow anchors (n1,
+  n8; the defaults) and with the wide ones (w1, w8; --name-anchor-span 6
+  --name-anchor-unicode). Before the answers the material of those four and
+  of k_seeds=2 (n2, descriptive, no expectation) is counted with no model
+  call by data/run_reports/phx1140/settings_ceiling.py, which calls
+  build_qa_jobs directly (the harness's --sizes-only drops the anchor
+  options); the verdicts are computed by data/run_reports/phx1140/verdicts.py,
+  written before the sitting, which also checks each run's gold_in_context
+  against the material count. deepseek-chat named, no fallback, behind the
+  spend limit; SQuAD exact match; the exact two-sided paired sign test.
+  What was known when this was written: the prompts of n1, n8 and w1 are
+  byte-identical to those of PHX-1139 and PHX-1142, which the same model has
+  answered, and a reviewer paired those runs across sittings before the
+  expectations were final: n8 against w1 on the naming pool 38 / 41 and
+  38 / 36, over all 1,000 84 / 71 and 82 / 64 (w1 better / worse), w1 against
+  n1 64 / 26 and 64 / 19. Identical prompts re-asked differ on about 20 of the
+  naming questions and 2 to 4 of the others; a "met" near fifty discordant
+  rests largely on that. So (0), (1), (3) and (4) are re-sittings of known
+  comparisons; only w8 is new material, and (M) and (2) are the only
+  expectations on it. Written before the material count of w8 and before any
+  answer of the sitting:
+  (M) On the naming pool, w8's material holds the gold on all seven questions
+  of the seven names above; beyond them it holds the gold on at most five
+  naming questions w1's misses, and misses it on at most five w1's holds.
+  Contradicted if any of the three fails.
+  (0) The lead replicates: n8 ahead of n1 on the naming pool at p < 0.05.
+  Contradicted if not.
+  (1) On the naming pool, w1 is not behind n8: contradicted if n8 is ahead at
+  p < 0.05; met if not contradicted with at least fifty discordant
+  questions; undecided under fifty.
+  (2) On the naming pool, eight seeds add no detectable gain once the anchors
+  are wide: contradicted if w8 is ahead of w1 at p < 0.05; met if not
+  contradicted with at least fifty discordant questions; undecided under
+  fifty. At the seventy-odd discordant questions expected, the test detects a
+  net of about 18 questions, 3.8 points on the pool; a met says no gain of
+  that size, not that there is none.
+  (3) Over all 1,000, w1 is not behind n8, by the rule of (1).
+  (4) The wide anchors' gain at one seed holds in a third sitting: w1 ahead of
+  n1 over all 1,000 at p < 0.05. Contradicted if not.
+  Consequences, written first. A seeding that depends on the question's form
+  is set aside if (1) and (2) are both not contradicted: where it would apply,
+  the extra seeds reach what the name anchors fail to read, anchors that read
+  the name do so for every question, with no rule on its form and none of the
+  material eight seeds cost the others, and eight seeds add no gain of the
+  size the sitting can see once the anchors read the names. The seven names
+  no anchor reads become a ticket of their own (the normaliser and tokenizer
+  agreeing, spans longer than six). That set-aside rests on the wider anchors:
+  if PHX-1144 does not make them the default, the question-form seeding is
+  reopened, on the evidence of (0). If (0) is contradicted, the lead of
+  PHX-1139 does not replicate in a sitting of its own and the ticket closes
+  on that. If (1) or (2) is contradicted, eight seeds add to the naming
+  questions beyond what one seed with the wide anchors reaches, a seeding by
+  question form has a measured case, and it becomes a ticket that names its
+  detector. (3) and (4) carry no decision here; a contradiction of either is
+  reported to PHX-1144, and a contradicted (4) also reopens the set-aside,
+  since it rests on the wide anchors' gain. A contradicted (M) means the
+  trace does not account for w8's material; it is reported and decides
+  nothing. No default changes here: whether the wider anchors become the
+  default is PHX-1144's.
+acceptance: >
+  The trace above, the material count of the four settings, the sitting, and
+  an etappe that marks each expectation met, contradicted or undecided by its
+  stated figure. A null, recorded, closes it. About 4,000 calls, under 1 USD.
+resolution: >
+  Done 2026-11-30 (docs/etappes/seed_mechanism.md). The material 01:58-02:12
+  UTC, the answers 02:12-02:26 UTC, 4,000 answers served by deepseek-flash,
+  none failed, 0.41 USD; every run's ceilings agree with the material count
+  on all 1,000 questions. Material, naming pool: n1 314, n2 339, n8 370, w1
+  365, w8 370; other pool 296, 286, 243, 301, 248. (M) met: w8 holds the gold
+  on all seven of the seven names, on no other naming question w1 misses, and
+  misses it on 2 w1 holds. (0) met: n8 75.8% against n1 68.7% on the naming
+  pool (65 / 31, p = 0.0007). (1) met: w1 76.4% against n8 75.8% there
+  (40 / 37, p = 0.82). (2) met: w8 77.5% against w1 76.4% there (39 / 34,
+  net +5, p = 0.64; at 73 discordant the test needs a net of 19, and the 95%
+  interval for the net reaches about +22, so no gain of that size was seen;
+  three of the +5 are the seven names). (3) met: over all
+  1,000 w1 is not behind n8, and in this sitting ahead, 52.9% against 50.1%
+  (90 / 62, p = 0.03), which the earlier pairings of the same prompts did not
+  reach (84 / 71, 82 / 64). (4) met: w1 52.9%
+  against n1 48.3% (71 / 25, p = 3e-6). By the consequence for (1) and (2)
+  not contradicted, a seeding by question form is set aside; it rests on the
+  wide anchors and reopens if PHX-1144 does not make them the default. The
+  seven names no anchor reads are PHX-1145. Identical prompts re-asked differ in
+  exact match on 19-24 questions for n1, 44 for n8 and 28-35 for w1. Read
+  after the fact: eight seeds cost the other pool in material with either
+  anchors, and in answers significantly only with the wide ones (w8 against
+  w1 24 / 52, p = 0.002; n8 against n1 29 / 45, p = 0.08). The trace's
+  54 / 3 / 1 above counted the earliest-seated carrier; by MMR order the
+  runner-up carries the gold on 56 of the 58 (the named entity's own node on
+  45, a neighbour naming it on 11). The trace also corrected two counts of
+  PHX-1142 (48 names longer than three words, not 38; 11 with letters outside
+  A-Z, not 12; "O.K. Connery" neither) and the retrieve.py comment built on
+  them.
+relates_to:
+  - PHX-1139   # the sitting this was read from
+  - PHX-1056   # the material counts per question
+  - PHX-1142   # the wider name anchors
+  - PHX-1144   # whether the wider anchors become the default
+  - PHX-1127   # the question pools
+  - PHX-1145   # the seven names no anchor reads
+linked_docs:
+  - docs/etappes/seed_mechanism.md
+linked_scripts:
+  - scripts/mesh_qa_constellation.py
