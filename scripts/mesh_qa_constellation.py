@@ -127,6 +127,8 @@ def _retrieve_kwargs(args: argparse.Namespace) -> dict[str, Any]:
         kwargs["name_anchor_max_span"] = args.name_anchor_span
     if args.name_anchor_unicode:
         kwargs["name_anchor_unicode"] = True
+    if args.name_anchor_raw_spans:
+        kwargs["name_anchor_raw_spans"] = True
     if args.stable_ties is not None:
         kwargs["stable_ties"] = args.stable_ties
     return kwargs
@@ -202,6 +204,7 @@ def _sizes_only(
         "k_seeds": args.seeds if args.seeds is not None else DEFAULT_K_SEEDS,
         "name_anchor_span": args.name_anchor_span,
         "name_anchor_unicode": args.name_anchor_unicode,
+        "name_anchor_raw_spans": args.name_anchor_raw_spans,
         "stable_ties": _stable_ties(args),
         "arms": sizes,
     }
@@ -354,6 +357,12 @@ def main() -> None:
         "--name-anchor-unicode",
         action="store_true",
         help="read name-anchor words in any script, not only A-Z (PHX-1142)",
+    )
+    ap.add_argument(
+        "--name-anchor-raw-spans",
+        action="store_true",
+        help="look name-anchor spans up as the question wrote them, so the label index "
+        "folds their punctuation as it folded the labels' (PHX-1145)",
     )
     ap.add_argument(
         "--stable-ties",
@@ -556,6 +565,7 @@ def main() -> None:
                     "k_seeds": k_seeds,
                     "name_anchor_span": args.name_anchor_span,
                     "name_anchor_unicode": args.name_anchor_unicode,
+                    "name_anchor_raw_spans": args.name_anchor_raw_spans,
                     "stable_ties": _stable_ties(args),
                     "seed": args.seed,
                     # who actually answered, per model (PHX-1123)

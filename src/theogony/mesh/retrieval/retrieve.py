@@ -236,6 +236,7 @@ def _name_anchor_seeds(
     max_anchors: int = _MAX_NAME_ANCHORS,
     max_span: int = 3,
     unicode_tokens: bool = False,
+    raw_spans: bool = False,
 ) -> dict[int, float]:
     """Seeds for entities the query names outright.
 
@@ -273,8 +274,15 @@ def _name_anchor_seeds(
     # the index stores as a double space.
     # `unicode_tokens` reads letters of any script and `max_span` longer names;
     # both default to the measured path.
+    #
+    # `raw_spans` (PHX-1145) looks a span up as the question wrote it, from its
+    # first token's start to its last token's end, so the label index folds it
+    # exactly as it folded the label: "O.K. Connery" becomes `ok connery` on
+    # both sides, where the joined tokens ask `o k connery`, and a dash leaves
+    # the same double space in both. The default joins the tokens.
     pattern = r"[^\W\d_][\w'-]*" if unicode_tokens else r"[A-Za-z][A-Za-z'-]*"
-    tokens = re.findall(pattern, query or "")
+    found = list(re.finditer(pattern, query or ""))
+    tokens = [m.group(0) for m in found]
     spans: list[str] = []
     for size in range(max(1, max_span), 0, -1):
         for start in range(len(tokens) - size + 1):
@@ -283,7 +291,10 @@ def _name_anchor_seeds(
                 continue
             if all(word.lower() in _QUESTION_WORDS for word in window):
                 continue
-            spans.append(" ".join(window))
+            if raw_spans:
+                spans.append((query or "")[found[start].start() : found[start + size - 1].end()])
+            else:
+                spans.append(" ".join(window))
     if not spans:
         return {}
 
@@ -379,6 +390,7 @@ def retrieve(
     name_anchors: bool = True,
     name_anchor_max_span: int = 3,
     name_anchor_unicode: bool = False,
+    name_anchor_raw_spans: bool = False,
     stable_ties: bool = DEFAULT_STABLE_TIES,
     query: str | None = None,
     csr: EdgeCSR | None = None,
@@ -482,6 +494,7 @@ def retrieve(
             csr,
             max_span=name_anchor_max_span,
             unicode_tokens=name_anchor_unicode,
+            raw_spans=name_anchor_raw_spans,
         ).items():
             seeds[index] = max(seeds.get(index, 0.0), weight)
         timings["name_anchor_ms"] = (time.perf_counter() - t_anchor) * 1000.0

@@ -196,3 +196,53 @@ def test_a_narrow_name_still_gets_the_whole_budget_when_nothing_competes(
     csr = _csr(mesh_runtime, ids)
     seeds = _name_anchor_seeds(mesh_runtime, "Who is the father of Zeus?", csr)
     assert len(seeds) == 6, "one name answering to six nodes must seed all six"
+
+
+def test_raw_spans_fold_punctuation_as_the_label_index_does(mesh_runtime: MeshRuntime) -> None:
+    """PHX-1145: the label index stores "O.K. Connery" as `ok connery` and "To
+    Mary – with Love" with a double space where the dash was. Joined tokens ask
+    `o k connery` and `to mary with love`, so neither was ever found; the span
+    as the question wrote it is folded the same way as the label."""
+    film = _node(mesh_runtime, "O.K. Connery — a 1967 Eurospy comedy", ["O.K. Connery"])
+    drama = _node(mesh_runtime, "To Mary – with Love — a 1936 drama", ["To Mary – with Love"])
+    other = _node(mesh_runtime, "The Bag Man — a 1985 film", ["The Bag Man"])
+    csr = _csr(mesh_runtime, [film, drama, other])
+    question = "Which film came out first, O.K. Connery or To Mary – With Love?"
+
+    joined = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6, unicode_tokens=True)
+    raw = _name_anchor_seeds(
+        mesh_runtime, question, csr, max_span=6, unicode_tokens=True, raw_spans=True
+    )
+
+    assert csr.id_to_index[film] not in joined
+    assert csr.id_to_index[drama] not in joined
+    assert csr.id_to_index[film] in raw
+    assert csr.id_to_index[drama] in raw
+
+
+def test_raw_spans_still_find_plain_names(mesh_runtime: MeshRuntime) -> None:
+    strait = _node(mesh_runtime, "The Straits of Messina — a narrow strait", ["Straits of Messina"])
+    other = _node(mesh_runtime, "Zeus — King of the gods", ["Zeus"])
+    csr = _csr(mesh_runtime, [strait, other])
+
+    seeds = _name_anchor_seeds(
+        mesh_runtime, "Did Zeus sail the Straits of Messina?", csr, raw_spans=True
+    )
+
+    assert csr.id_to_index[strait] in seeds
+    assert csr.id_to_index[other] in seeds
+
+
+def test_raw_spans_reach_retrieve_and_the_harness() -> None:
+    import inspect
+    from pathlib import Path
+
+    from theogony.mesh.retrieval.retrieve import retrieve
+
+    assert inspect.signature(retrieve).parameters["name_anchor_raw_spans"].default is False
+    assert "raw_spans=name_anchor_raw_spans" in inspect.getsource(retrieve)
+    script = Path(__file__).resolve().parents[2] / "scripts" / "mesh_qa_constellation.py"
+    source = script.read_text(encoding="utf-8")
+    assert '"--name-anchor-raw-spans"' in source
+    assert 'kwargs["name_anchor_raw_spans"] = True' in source
+    assert source.count('"name_anchor_raw_spans": args.name_anchor_raw_spans,') == 2

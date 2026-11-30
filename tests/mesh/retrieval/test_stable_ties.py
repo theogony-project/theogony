@@ -159,24 +159,37 @@ def test_sizes_only_and_answers_pass_the_same_retrieval_options() -> None:
     ones under the wide anchors' flags."""
     harness = _harness()
     args = argparse.Namespace(
-        seeds=8, name_anchor_span=6, name_anchor_unicode=True, stable_ties=True
+        seeds=8,
+        name_anchor_span=6,
+        name_anchor_unicode=True,
+        name_anchor_raw_spans=True,
+        stable_ties=True,
     )
     assert harness._retrieve_kwargs(args) == {  # type: ignore[attr-defined]
         "k_seeds": 8,
         "name_anchor_max_span": 6,
         "name_anchor_unicode": True,
+        "name_anchor_raw_spans": True,
         "stable_ties": True,
     }
     source = _SCRIPT.read_text(encoding="utf-8")
     assert source.count("retrieve_kwargs = _retrieve_kwargs(args)") == 2
     none = argparse.Namespace(
-        seeds=None, name_anchor_span=None, name_anchor_unicode=False, stable_ties=None
+        seeds=None,
+        name_anchor_span=None,
+        name_anchor_unicode=False,
+        name_anchor_raw_spans=False,
+        stable_ties=None,
     )
     assert harness._retrieve_kwargs(none) == {}  # type: ignore[attr-defined]
     # --no-stable-ties keeps torch.topk's order reachable after a default flip,
     # and the run records the order it used, not the flag it was given.
     off = argparse.Namespace(
-        seeds=None, name_anchor_span=None, name_anchor_unicode=False, stable_ties=False
+        seeds=None,
+        name_anchor_span=None,
+        name_anchor_unicode=False,
+        name_anchor_raw_spans=False,
+        stable_ties=False,
     )
     assert harness._retrieve_kwargs(off) == {"stable_ties": False}  # type: ignore[attr-defined]
     assert harness._stable_ties(none) is DEFAULT_STABLE_TIES  # type: ignore[attr-defined]
