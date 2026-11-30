@@ -21,8 +21,12 @@ description: >
   difference and the demo's recorded numbers (about 720 nodes, 17,500
   edges) stayed true. Switching it on is one default and a re-recording of
   what the documents say about the demo.
+  2026-11-28: PHX-1121 done -- both guarded arms keep an answer gain over the
+  build without accrual, and both guards together move no mention. Before
+  the default changes, PHX-1133 measures the pair on HotpotQA, because
+  PHX-1128 showed that a reading of 2Wiki need not carry over.
 acceptance: >
-  After PHX-1121: if a guarded arm passes, MeshParagraphReader, replay_text and
+  After PHX-1121 and PHX-1133: if the guarded arm passes on both corpora, MeshParagraphReader, replay_text and
   ingest_cached_readings default to accrue_descriptions=True with that guard; `theogony mesh demo` rebuilt from the bundled
   readings and its node, edge and relation counts in AGENTS.md, README.md,
   llms.txt and docs/etappes/mesh_over_mcp.md corrected to what it now builds,
