@@ -1,7 +1,7 @@
 id: PHX-1119
 category: substrate-ingestion
 priority: low
-status: open
+status: done
 generation_target: MESH — Kadmos v2 write path (migration step S2); the shipped default
 title: "Accrual of descriptions at re-mention becomes the reader's default"
 filed_by: Claude Code (2026-10-26, from the PHX-1118 measurement)
@@ -44,6 +44,18 @@ description: >
   (docs/etappes/accrual_equal_length_2wiki.md).
   2026-11-29: the maintainer decided that HotpotQA's equal-length evidence
   suffices; the default goes ahead with both guards.
+  2026-11-29: switched on. MeshParagraphReader, replay_text and
+  ingest_cached_readings default to accrue_descriptions=True with
+  accrue_unnamed=False and revise_identity_vector=False; `theogony mesh ingest`
+  and scripts/mesh_qa_mesh_ingest.py take --no-accrue-descriptions for the off
+  arm (and the script --no-keep-identity-vector for PHX-1118's). The demo,
+  rebuilt from the bundled readings before and after: 723 nodes, 17,507 edges
+  and 979 typed relations both times; with accrual 123 descriptions accrued in
+  235 revisions, mean description 81.1 -> 109.0 characters. The demo
+  workspace's controls (scripts/mesh_identity_controls.py --dataset '') differ
+  only in the description fields and the revision audit rows: mention edges,
+  mentioned nodes and the top in-degree list are the same
+  (data/run_reports/phx1119/controls_{before,after}.json).
 acceptance: >
   After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards passed on both corpora); the human decision PHX-1135 asked for was taken on 2026-11-29 (HotpotQA's equal-length evidence suffices): MeshParagraphReader, replay_text and
   ingest_cached_readings default to accrue_descriptions=True with both guards
@@ -57,6 +69,27 @@ acceptance: >
   script), so the PHX-1118 comparison can be re-run. If PHX-1121
   closes on a null, accrual stays off and this ticket closes as not done, with
   the reason.
+resolution: >
+  Done 2026-11-29. MeshParagraphReader, replay_text and ingest_cached_readings
+  default to accrue_descriptions=True with accrue_unnamed=False and
+  revise_identity_vector=False; --no-accrue-descriptions on `theogony mesh
+  ingest` and scripts/mesh_qa_mesh_ingest.py builds the off arm, and the
+  script's --no-keep-identity-vector PHX-1118's. The demo before and after:
+  723 nodes, 17,507 edges and 979 typed relations both times; after, 123
+  descriptions accrued in 235 revisions; the identity controls differ only in
+  the description fields and the revision audit rows
+  (data/run_reports/phx1119/controls_{before,after}.json). An older demo is
+  rebuilt by `theogony mesh demo`. scripts/fresh_clone_probe.sh green on
+  e7c77e4 in 175 s: `ask`, `mesh demo` (95 s, the clone's code, 123 accrued
+  descriptions), `mesh ask`, and over MCP mesh_status, mesh_ask and
+  mesh_append (723 -> 727 nodes), no key. One deviation: on a metered
+  connection the probe's PYTHON was a wrapper
+  (data/run_reports/phx1119/offline_python.sh) that let the fresh venv see the
+  development environment's installed packages, so pip downloaded no
+  dependency (3 MB of traffic in all); the clone, the project's editable
+  install and every documented command ran as written. A probe that resolves
+  the dependencies from PyPI is still to run on an unmetered connection; this
+  change touches no dependency.
 relates_to:
   - PHX-1134   # the gain at equal length
   - PHX-1135   # the same on 2Wiki

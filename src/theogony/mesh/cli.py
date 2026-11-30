@@ -143,6 +143,15 @@ def mesh_ingest(
             "0 restores the uncapped all-pairs lattice (the A/B control arm)."
         ),
     ),
+    accrue_descriptions: bool = typer.Option(
+        True,
+        "--accrue-descriptions/--no-accrue-descriptions",
+        help=(
+            "PHX-1119: fold a later mention's description into the node it names, "
+            "with both PHX-1121 guards. --no-accrue-descriptions builds the write path "
+            "before PHX-1119 (the off arm of PHX-1118's measurement)."
+        ),
+    ),
     mesh_root: Path | None = MESH_ROOT,
 ) -> None:
     """Read a source into the MESH substrate with dense paragraph topology."""
@@ -156,6 +165,7 @@ def mesh_ingest(
         max_paragraphs=paragraphs if paragraphs > 0 else 0,
         settings=settings,
         max_structural_neighbours=structural_neighbours,
+        accrue_descriptions=accrue_descriptions,
     )
 
     if text_file:
@@ -211,6 +221,11 @@ def mesh_ingest(
     _console.print(Panel.fit(json.dumps(result, indent=2), title="mesh ingest result"))
 
 
+# What the demo's reader did with a re-mention: since PHX-1119 it accrues the
+# description, from a mention that names its node, identity vector kept.
+DEMO_ACCRUAL = "names, identity kept (PHX-1119)"
+
+
 @mesh_app.command("demo")
 def mesh_demo(
     paragraphs: int = typer.Option(
@@ -249,7 +264,15 @@ def mesh_demo(
         nodes, edges = existing.nodes.consolidated_count(), existing.edges.count_rows()
         is_demo = state.get("demo_corpus") == DEMO_CORPUS.slug
         built = int(state.get("demo_paragraphs") or 0)
-        if is_demo and not replace and built >= planned:
+        # A demo built before PHX-1119 has the same nodes and edges and no accrued
+        # descriptions; it is ours to rebuild, not "already here".
+        current = state.get("demo_accrual") == DEMO_ACCRUAL
+        if is_demo and not current and not replace:
+            _console.print(
+                "[dim]The demo here was built before description accrual became the "
+                "default (PHX-1119); rebuilding it.[/dim]"
+            )
+        if is_demo and current and not replace and built >= planned:
             _console.print(
                 Panel.fit(
                     f"The demo mesh is already here: {root}\n"
@@ -359,6 +382,7 @@ def mesh_demo(
             "demo_paragraphs": result.paragraphs,
             "demo_readings_recorded_at": meta.get("recorded_at"),
             "demo_readings_model_ids": meta.get("model_ids"),
+            "demo_accrual": DEMO_ACCRUAL,
         }
     )
     _console.print(Panel.fit(summary, title="theogony mesh demo", border_style="green"))
