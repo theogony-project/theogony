@@ -19,6 +19,9 @@
 > still needs a key.
 
 **Status:** 2026-10-17, built and measured; the ticket is closed.
+**Since:** 2026-11-29, accrual is the reader's default (PHX-1119). The demo
+builds the same 723 nodes, 17,507 edges and 979 typed relations, and 123 of
+its descriptions now carry accrued text (235 revisions).
 **Instrument:** `scripts/fresh_clone_probe.sh` — a fresh clone of the committed
 state, a fresh virtual environment, an environment holding nothing but `HOME`
 and a `PATH`, the documented commands verbatim, and an MCP client driving

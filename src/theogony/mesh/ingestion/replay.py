@@ -196,9 +196,9 @@ async def replay_text(
     compact_every: int = 200,
     on_call: Callable[[int], None] | None = None,
     settings: Settings | None = None,
-    accrue_descriptions: bool = False,
+    accrue_descriptions: bool = True,
     accrue_unnamed: bool = False,
-    revise_identity_vector: bool = True,
+    revise_identity_vector: bool = False,
     naming_guard: NamingGuard = "v2",
 ) -> ReplayReport:
     """Write ``text`` into a mesh through the shipped reader, readings replayed.

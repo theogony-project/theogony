@@ -1,7 +1,7 @@
 id: PHX-1119
 category: substrate-ingestion
 priority: low
-status: open
+status: done
 generation_target: MESH — Kadmos v2 write path (migration step S2); the shipped default
 title: "Accrual of descriptions at re-mention becomes the reader's default"
 filed_by: Claude Code (2026-10-26, from the PHX-1118 measurement)
@@ -20,18 +20,57 @@ description: >
   default was left as it was so the measurement's two arms were the only
   difference and the demo's recorded numbers (about 720 nodes, 17,500
   edges) stayed true. Switching it on is one default and a re-recording of
-  what the documents say about the demo. The reader now holds two name keys
-  that fold differently: kadmos_v2.name_key, which decides whether a
-  re-mention accrues (PHX-1121), drops a possessive 's and the accents,
-  turns the vowel signs of scripts such as Devanagari into spaces ("सीता"
-  becomes "स त") and reads "U.S." as "u s"; concept_resolver.name_key, which
-  decides a link under PHX-1122's names guard, keeps the possessive and the
-  marks of scripts other than Latin, Greek and Cyrillic and reads "U.S." as
-  "US". Each is the one its measurement ran with; a default that ships either
-  guard is the moment to make them one.
+  what the documents say about the demo.
+  2026-11-28: PHX-1121 done -- both guarded arms keep an answer gain over the
+  build without accrual, and both guards together move no mention. Before
+  the default changes, PHX-1133 measures the pair on HotpotQA, because
+  PHX-1128 showed that a reading of 2Wiki need not carry over.
+  2026-11-28, evening: PHX-1133 done -- on HotpotQA both guards together move
+  none of the 87,431 mentions while 6,857 descriptions accrue, and the typed
+  Constellation goes from 44.0% to 48.2% (68 / 26, p = 2e-5)
+  (docs/etappes/accrual_hotpotqa.md). The arm with both guards (named-kept)
+  has passed on both corpora; what is left is this ticket's own change.
+  2026-11-29: PHX-1134 -- at equal material length the accrual build still
+  leads on HotpotQA, 47.8% against 45.4% for the build without accrual given
+  as much text in more entities (67 / 43, p = 0.03); in that sitting the length
+  bought 1.8 to 2.2 of the 4.2 points, depending on which build or length is
+  held fixed (docs/etappes/accrual_equal_length.md).
+  2026-11-29: PHX-1135 -- on 2Wiki the same test is contradicted: at the
+  accrual material's length the accrual build is not told apart from the build
+  without accrual given as much text in more entities (53.0% against 51.1%,
+  80 / 61, p = 0.13); the length bought 2.2 of that sitting's 4.1 points. The
+  equal-length evidence for the default rests on HotpotQA alone (PHX-1134);
+  whether that suffices is for human review
+  (docs/etappes/accrual_equal_length_2wiki.md).
+  2026-11-29: the maintainer decided that HotpotQA's equal-length evidence
+  suffices; the default goes ahead with both guards.
+  2026-11-29: switched on. MeshParagraphReader, replay_text and
+  ingest_cached_readings default to accrue_descriptions=True with
+  accrue_unnamed=False and revise_identity_vector=False; `theogony mesh ingest`
+  and scripts/mesh_qa_mesh_ingest.py take --no-accrue-descriptions for the off
+  arm (and the script --no-keep-identity-vector for PHX-1118's). The demo,
+  rebuilt from the bundled readings before and after: 723 nodes, 17,507 edges
+  and 979 typed relations both times; with accrual 123 descriptions accrued in
+  235 revisions, mean description 81.1 -> 109.0 characters. The demo
+  workspace's controls (scripts/mesh_identity_controls.py --dataset '') differ
+  only in the description fields and the revision audit rows: mention edges,
+  mentioned nodes and the top in-degree list are the same
+  (data/run_reports/phx1119/controls_{before,after}.json).
+  2026-11-30, at the merge of PHX-1122: the reader holds two name keys
+  that fold differently. kadmos_v2.name_key, which decides whether a
+  re-mention accrues (PHX-1121, the guard this default ships), drops a
+  possessive 's and the accents, turns the vowel signs of scripts such as
+  Devanagari into spaces ("सीता" becomes "स त") and reads "U.S." as
+  "u s"; concept_resolver.name_key, which decides a link under PHX-1122's
+  names guard, keeps the possessive and the marks of scripts other than
+  Latin, Greek and Cyrillic and reads "U.S." as "US". Each is the one its
+  measurement ran with. The names guard stays a switch beside v2, so the
+  two keys meet only in a build that turns it on; a default that ships the
+  names guard is the moment to make them one.
 acceptance: >
-  After PHX-1121: if a guarded arm passes, MeshParagraphReader, replay_text and
-  ingest_cached_readings default to accrue_descriptions=True with that guard; `theogony mesh demo` rebuilt from the bundled
+  After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards passed on both corpora); the human decision PHX-1135 asked for was taken on 2026-11-29 (HotpotQA's equal-length evidence suffices): MeshParagraphReader, replay_text and
+  ingest_cached_readings default to accrue_descriptions=True with both guards
+  (accrue_unnamed=False, revise_identity_vector=False); `theogony mesh demo` rebuilt from the bundled
   readings and its node, edge and relation counts in AGENTS.md, README.md,
   llms.txt and docs/etappes/mesh_over_mcp.md corrected to what it now builds,
   with the number of revised descriptions beside them; scripts/fresh_clone_probe.sh
@@ -41,14 +80,42 @@ acceptance: >
   script), so the PHX-1118 comparison can be re-run. If PHX-1121
   closes on a null, accrual stays off and this ticket closes as not done, with
   the reason.
+resolution: >
+  Done 2026-11-29. MeshParagraphReader, replay_text and ingest_cached_readings
+  default to accrue_descriptions=True with accrue_unnamed=False and
+  revise_identity_vector=False; --no-accrue-descriptions on `theogony mesh
+  ingest` and scripts/mesh_qa_mesh_ingest.py builds the off arm, and the
+  script's --no-keep-identity-vector PHX-1118's. The demo before and after:
+  723 nodes, 17,507 edges and 979 typed relations both times; after, 123
+  descriptions accrued in 235 revisions; the identity controls differ only in
+  the description fields and the revision audit rows
+  (data/run_reports/phx1119/controls_{before,after}.json). An older demo is
+  rebuilt by `theogony mesh demo`. scripts/fresh_clone_probe.sh green on
+  e7c77e4 in 175 s: `ask`, `mesh demo` (95 s, the clone's code, 123 accrued
+  descriptions), `mesh ask`, and over MCP mesh_status, mesh_ask and
+  mesh_append (723 -> 727 nodes), no key. One deviation: on a metered
+  connection the probe's PYTHON was a wrapper
+  (data/run_reports/phx1119/offline_python.sh) that let the fresh venv see the
+  development environment's installed packages, so pip downloaded no
+  dependency (3 MB of traffic in all); the clone, the project's editable
+  install and every documented command ran as written. A probe that resolves
+  the dependencies from PyPI is still to run on an unmetered connection; this
+  change touches no dependency.
 relates_to:
+  - PHX-1134   # the gain at equal length
+  - PHX-1135   # the same on 2Wiki
   - PHX-1118   # the measurement this acts on
   - PHX-1120   # the audit that found the moves net worse
-  - PHX-1121   # the guards this waits on
+  - PHX-1121   # the guards this carries forward
+  - PHX-1133   # the same guards on a second corpus
   - PHX-1112   # the demo whose recorded numbers move
   - PHX-1122   # the names guard, whose name key differs from accrual's
 linked_docs:
   - docs/etappes/description_accrual.md
+  - docs/etappes/accrual_guards.md
+  - docs/etappes/accrual_hotpotqa.md
+  - docs/etappes/accrual_equal_length.md
+  - docs/etappes/accrual_equal_length_2wiki.md
 linked_scripts:
   - src/theogony/mesh/ingestion/kadmos_v2.py
   - scripts/fresh_clone_probe.sh

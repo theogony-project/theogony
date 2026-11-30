@@ -108,6 +108,14 @@ class QAAnswerResult:
     #: The question's reasoning type as the dataset labels it, None where it
     #: labels none; the answers are read by it (PHX-1127).
     question_type: str | None = None
+    #: The model the response itself names, which for DeepSeek is not the name
+    #: the run asked for (deepseek-chat is served by deepseek-flash); None when
+    #: the provider names none or no call succeeded (PHX-1125).
+    served_model: str | None = None
+    #: Characters of material the arm read; None on rows written before PHX-1134.
+    material_chars: int | None = None
+    #: Entities the matched arm showed (PHX-1134); None on every other arm.
+    entities_shown: int | None = None
 
 
 def build_context(passages: list[QAPassage], indices: list[int], *, top_k: int) -> str:
@@ -120,26 +128,46 @@ def build_context(passages: list[QAPassage], indices: list[int], *, top_k: int) 
 
 async def _ask(
     llm: Any, system: str, prompt: str, semaphore: asyncio.Semaphore
-) -> tuple[str, str | None]:
+) -> tuple[str, str | None, str | None]:
     async with semaphore:
         for attempt in range(3):
             try:
                 raw = await llm.complete(
                     prompt, system=system, max_output_tokens=48, temperature=0.0
                 )
-                return (getattr(raw, "text", None) or str(raw)).strip(), answered_by(raw, llm)
+                text = (getattr(raw, "text", None) or str(raw)).strip()
+                return text, answered_by(raw, llm), served_by(raw)
             except RunMustStop:
                 raise  # the run cannot pay for the next call: no answer, no retry (PHX-1124)
             except Exception:  # noqa: BLE001 - a transient provider error is not a result
                 if attempt == 2:
-                    return "", None
+                    return "", None, None
                 await asyncio.sleep(2.0 * (attempt + 1))
-        return "", None
+        return "", None, None
 
 
 def answered_by(raw: Any, llm: Any) -> str | None:
     """The model the provider says produced ``raw``, or the provider's own id."""
     return getattr(raw, "model_id", None) or getattr(llm, "model_id", None)
+
+
+def served_by(raw: Any) -> str | None:
+    """The model the response names (``LLMResult.served_model_id``), if any.
+
+    ``answered_by`` records the name the run asked for, which is what PHX-1123
+    checks against the run's header; behind one name the model can change
+    between sittings, and only the response says which answered (PHX-1125).
+    """
+    return getattr(raw, "served_model_id", "") or None
+
+
+def models_that_served(results: list[QAAnswerResult]) -> dict[str, int]:
+    """How many answers each served model gave; unanswered or unnamed under ``"none"``."""
+    counts: dict[str, int] = {}
+    for r in results:
+        key = r.served_model or "none"
+        counts[key] = counts.get(key, 0) + 1
+    return dict(sorted(counts.items()))
 
 
 def models_that_answered(results: list[QAAnswerResult]) -> dict[str, int]:
@@ -194,8 +222,8 @@ async def answer_dataset(
             jobs.append((result, _ask(llm, system, prompt, semaphore), question.acceptable))
 
     answers = await asyncio.gather(*(coro for _, coro, _ in jobs))
-    for (result, _, golds), (answer, model) in zip(jobs, answers, strict=True):
-        result.answer, result.model = answer, model
+    for (result, _, golds), (answer, model, served) in zip(jobs, answers, strict=True):
+        result.answer, result.model, result.served_model = answer, model, served
         result.em, result.f1 = best_over_golds(answer, golds)
     return [result for result, _, _ in jobs]
 
