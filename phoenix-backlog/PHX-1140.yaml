@@ -1,7 +1,7 @@
 id: PHX-1140
 category: evaluation
 priority: medium
-status: in_progress
+status: done
 generation_target: MESH — retrieval seeding (k_seeds, name anchors), answer benchmark
 title: "One seed costs 2Wiki's questions that name their answer"
 filed_by: Claude Code (2026-11-29, from PHX-1139)
@@ -92,18 +92,40 @@ description: >
   trace does not account for w8's material; it is reported and decides
   nothing. No default changes here: whether the wider anchors become the
   default is PHX-1144's.
-remaining: >
-  The material count of the four settings, the answer sitting, and the
-  etappe; the trace is done.
 acceptance: >
   The trace above, the material count of the four settings, the sitting, and
   an etappe that marks each expectation met, contradicted or undecided by its
   stated figure. A null, recorded, closes it. About 4,000 calls, under 1 USD.
+resolution: >
+  Done 2026-11-30 (docs/etappes/seed_mechanism.md). The material 01:58-02:12
+  UTC, the answers 02:12-02:26 UTC, 4,000 answers served by deepseek-flash,
+  none failed, 0.41 USD; every run's ceilings agree with the material count
+  on all 1,000 questions. Material, naming pool: n1 314, n2 339, n8 370, w1
+  365, w8 370; other pool 296, 286, 243, 301, 248. (M) met: w8 holds the gold
+  on all seven of the seven names, on no other naming question w1 misses, and
+  misses it on 2 w1 holds. (0) met: n8 75.8% against n1 68.7% on the naming
+  pool (65 / 31, p = 0.0007). (1) met: w1 76.4% against n8 75.8% there
+  (40 / 37, p = 0.82). (2) met: w8 77.5% against w1 76.4% there (39 / 34,
+  net +5, p = 0.64; the test detects a net of about 18). (3) met: over all
+  1,000 w1 52.9% against n8 50.1% (90 / 62, p = 0.03). (4) met: w1 52.9%
+  against n1 48.3% (71 / 25, p = 3e-6). By the consequence for (1) and (2)
+  not contradicted, a seeding by question form is set aside; it rests on the
+  wide anchors and reopens if PHX-1144 does not make them the default. The
+  seven names no anchor reads are PHX-1145. Identical prompts re-asked differ
+  on 21-24 questions for n1, 44 for n8 and 28-35 for w1. Read after the fact:
+  eight seeds cost the other pool in answers too (n8 against n1 29 / 45,
+  w8 against w1 24 / 52, p = 0.002). The trace also corrected two counts of
+  PHX-1142 (48 names longer than three words, not 38; 11 with letters outside
+  A-Z, not 12; "O.K. Connery" neither) and the retrieve.py comment built on
+  them.
 relates_to:
   - PHX-1139   # the sitting this was read from
   - PHX-1056   # the material counts per question
   - PHX-1142   # the wider name anchors
   - PHX-1144   # whether the wider anchors become the default
   - PHX-1127   # the question pools
+  - PHX-1145   # the seven names no anchor reads
+linked_docs:
+  - docs/etappes/seed_mechanism.md
 linked_scripts:
   - scripts/mesh_qa_constellation.py

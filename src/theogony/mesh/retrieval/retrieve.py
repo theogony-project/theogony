@@ -264,9 +264,14 @@ def _name_anchor_seeds(
     """
     # PHX-1142: the defaults read ASCII words and spans of at most three, which
     # cannot name "Pirates of the Sky" or "Holm Jølsen"; on the 2Wiki questions
-    # that name their answer, every one of the 58 the one-seed material missed
-    # was such a name, left unanchored. `unicode_tokens` reads letters of any
-    # script and `max_span` longer names; both default to the measured path.
+    # that name their answer, 57 of the 58 the one-seed material missed were
+    # such names, left unanchored, and the 58th, "O.K. Connery", is a third
+    # kind: the tokenizer splits it at the periods while the label index
+    # stores "ok connery", so no span equals the label (PHX-1140). With spans of
+    # six, seven are still missed: five names longer than six words, that one,
+    # and "To Mary – with Love", whose dash the index stores as a double space.
+    # `unicode_tokens` reads letters of any script and `max_span` longer names;
+    # both default to the measured path.
     pattern = r"[^\W\d_][\w'-]*" if unicode_tokens else r"[A-Za-z][A-Za-z'-]*"
     tokens = re.findall(pattern, query or "")
     spans: list[str] = []

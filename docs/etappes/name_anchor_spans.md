@@ -26,6 +26,12 @@
 > agrees (2Wiki 64 / 19, HotpotQA 18 / 9, no material lost), and the default
 > is left. Unseen questions are PHX-1144.
 
+**Correction, 2026-11-30 (PHX-1140):** the abstract's counts of the 58 names do
+not reproduce. 48 have more than three words (52 by the anchors' tokenizer),
+not 38, and 11 carry letters outside A–Z, not 12; "O.K. Connery" is neither,
+and is missed because its periods split it
+([`seed_mechanism.md`](seed_mechanism.md)).
+
 **Status:** 2026-11-29. Expectations committed in `15ddbb7`; the material
 counted 16:28–16:35 UTC, the answers 16:35–16:45 UTC. PHX-1142 done, the
 default unchanged.
