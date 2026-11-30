@@ -1,7 +1,7 @@
 id: PHX-1145
 category: substrate-retrieval
 priority: low
-status: in_progress
+status: done
 generation_target: MESH — retrieval seeding (name anchors), answer benchmark
 title: "Seven names no name anchor reads: longer than six words, or punctuation the label index and the tokenizer fold differently"
 filed_by: Claude Code (2026-11-30, from PHX-1140)
@@ -76,16 +76,35 @@ description: >
   change that. If (A) is contradicted on either mesh, or no setting is
   chosen, raw spans stay a separate option and PHX-1144 measures PHX-1142's
   setting. No default changes here.
-remaining: >
-  The material count, the sitting, the etappe.
 acceptance: >
   The anchors and the label index fold names the same way and a span limit
   is chosen by measurement, with the material counted and, if it moves, the
   answers. A recorded null counts. About 4,000 calls, under 1 USD.
+resolution: >
+  Done 2026-11-30 (docs/etappes/raw_anchor_spans.md), the default unchanged.
+  The material 03:54-04:28 UTC, the answers 04:28-04:40 UTC, from the
+  snapshot 002e71e; 4,000 answers served by deepseek-flash, none failed, 0.15
+  USD; every run's ceilings agree with the count, and w6's material equals
+  PHX-1140's w1 and PHX-1142's wide on all 1,000 questions of each mesh.
+  Material, holds the gold: 2Wiki w6 666, r6 668, r9 672, r14 673 (gained 2,
+  6, 7, lost 0); HotpotQA w6 507, each raw setting 505 (lost 2, gained 0).
+  (M1) met: r6 holds the two punctuation names, r9 also the four of seven to
+  nine tokens, r14 all seven. (M2) met for r6, r9 and r14 (at most 2 lost).
+  The rule chose 14. (A) met on both meshes: 2Wiki 52.5% against 52.2%
+  (19 / 16, w6 net lead -3, p = 0.74); HotpotQA 44.7% against 43.9% (15 / 7,
+  net -8, p = 0.13). By the consequence for (M2) and (A) met, raw spans of up
+  to 14 tokens join the wide anchors as the option PHX-1144 measures. The two
+  HotpotQA losses are a new miss: spans that begin or end inside a name
+  spelled in single letters ("M*A*S*H", "T.I.") fold to fragments (`ma`,
+  `as`, `sh`) that name unrelated nodes by acronym and, under the cap of
+  eight anchors, displaced "Kentucky Jones" on one question; PHX-1146.
 relates_to:
   - PHX-1140   # where the seven names were traced
   - PHX-1142   # the wide anchors
   - PHX-1144   # whether the wider anchors become the default
   - PHX-1143   # a bound in place of the fifty-discordant rule
+  - PHX-1146   # fragment anchors from spans inside a dotted name
+linked_docs:
+  - docs/etappes/raw_anchor_spans.md
 linked_scripts:
   - scripts/mesh_qa_constellation.py
