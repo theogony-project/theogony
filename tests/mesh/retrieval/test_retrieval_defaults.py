@@ -102,3 +102,19 @@ def test_no_surface_hardcodes_the_budget_again() -> None:
             if "top_k" in stripped and ("= 30" in stripped or "=30" in stripped):
                 offenders.append(f"{path.relative_to(root)}:{lineno}: {stripped}")
     assert not offenders, "top_k hardcoded to the pre-PHX-1069 budget:\n" + "\n".join(offenders)
+
+
+def test_the_cockpit_route_and_front_end_take_the_seed_default() -> None:
+    """PHX-1056: the library moved to k_seeds=1 (PHX-1099) while the Cockpit's
+    mesh route fell back to 8 and its front end sent 8, so the path users hit
+    ran the setting the measurement had left behind."""
+    from pathlib import Path
+
+    import theogony
+
+    root = Path(theogony.__file__).parent
+    route = (root / "cockpit" / "router.py").read_text(encoding="utf-8")
+    assert 'body.get("seeds", DEFAULT_K_SEEDS)' in route
+    assert 'body.get("seeds", 8)' not in route
+    front = (root / "cockpit" / "static" / "js" / "explorer.js").read_text(encoding="utf-8")
+    assert "seeds: 8" not in front
