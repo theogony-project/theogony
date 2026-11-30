@@ -14,6 +14,7 @@ While the version is `0.x.y`, the API is considered unstable and may change betw
 ## [Unreleased]
 
 ### Added
+- **DeepSeek's Q-IDs reach the reading** (PHX-1055). `normalize_reading_payload` maps a concept's `wikidata_id` (and `wikidata`, `qid`) to `qids`, a bare Q-ID string to a one-item list and anything that is not a Q-ID to none; before, the field was dropped. Meshes rebuild unchanged, since the reader does not persist model Q-IDs (PHX-1063).
 - **A flaky audit-order test** (PHX-1130). `test_rows_are_stamped_when_staged_not_when_written` compared two ULIDs minted one after the other, which within one millisecond order by random bits and failed about once in 4,400 runs; it now asserts the order on `recorded_at`, and `MeshAuditLog.stage` says what the id orders.
 - **One seed or eight, measured on two more meshes** (PHX-1056, PHX-1139; `docs/etappes/seed_count.md`). With no model call, eight seeds hold the gold more often on HotpotQA (537 against 500) and as often on 2Wiki; in one answer sitting per mesh one seed is not significantly behind on either (44.0% against 42.8%, p = 0.33; 48.5% against 50.7%, p = 0.11). The default stays at `k_seeds=1`.
 - **The Cockpit's mesh path takes the library's seed default** (PHX-1056). Its route fell back to 8 seeds and its front end sent 8 after every other surface had moved to `DEFAULT_K_SEEDS = 1` (PHX-1099); both now take the constant, and a test pins it.

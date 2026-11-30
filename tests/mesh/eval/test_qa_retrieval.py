@@ -146,6 +146,8 @@ def test_normalize_reading_payload_maps_provider_aliases() -> None:
     parsed = ParagraphReadingOutput.model_validate(payload)
     assert [c.label for c in parsed.concepts] == ["Marie Curie", "Polonium"]
     assert parsed.concepts[0].entity_type == "person"
+    # PHX-1055: DeepSeek's `wikidata_id` reaches `qids`
+    assert [q.qid for q in parsed.concepts[0].qids] == ["Q7186"]
     assert len(parsed.relations) == 1
     rel = parsed.relations[0]
     assert (rel.source, rel.relation_descriptor, rel.target) == (
@@ -278,3 +280,23 @@ def test_density_sweep_sa_pulls_away_from_knn_as_bridges_grow() -> None:
     # With no bridges, SA cannot beat kNN on the trap; with bridges, it does.
     assert by_frac[0.0].sa_ppr_minus_knn_at_5 <= by_frac[1.0].sa_ppr_minus_knn_at_5
     assert by_frac[1.0].sa_ppr_recall_at_5 == 1.0
+
+
+def test_a_qid_that_is_not_one_does_not_cost_the_reading() -> None:
+    """PHX-1055: a bare `wikidata_id` that is not a Q-ID becomes no Q-ID; the
+    concept, and the reading, still validate."""
+    from theogony.mesh.ingestion.reading_schemas import (
+        ParagraphReadingOutput,
+        normalize_reading_payload,
+    )
+
+    raw = {
+        "concepts": [
+            {"name": "Hesiod", "wikidata_id": "unknown"},
+            {"name": "Theogony", "wikidata_id": " Q1061355 "},
+            {"name": "Muses", "qids": ["Q66016"]},
+        ],
+        "relations": [],
+    }
+    parsed = ParagraphReadingOutput.model_validate(normalize_reading_payload(raw))
+    assert [[q.qid for q in c.qids] for c in parsed.concepts] == [[], ["Q1061355"], ["Q66016"]]
