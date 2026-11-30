@@ -24,7 +24,8 @@
 
 **Status:** 2026-09-16, measured. Track C of the plan, second and last piece.
 **Tools:** `eval/qa_mesh.py` (replay ingestion, five arms, paired
-sign test), `scripts/mesh_qa_mesh_ingest.py`, `scripts/mesh_qa_constellation.py`.
+sign test), `scripts/mesh_qa_mesh_ingest.py` (with `--no-accrue-descriptions`
+since PHX-1119 made accrual its default), `scripts/mesh_qa_constellation.py`.
 
 ## Why this piece is now the only one
 
