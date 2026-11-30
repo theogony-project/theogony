@@ -1,0 +1,92 @@
+id: PHX-1132
+category: evaluation
+priority: high
+status: done
+generation_target: MESH — answer instrument (the material prompt where the material is silent)
+title: "Where the Constellation's material misses the answer, the model answers worse than with no material at all"
+filed_by: Claude Code (2026-11-28)
+created_at: 2026-11-28
+description: >
+  Measured twice and acted on by nothing. On 2WikiMultihopQA's questions that
+  do not name their answer, where the typed Constellation's material does not
+  hold the gold, it was 4 better and 18 worse than the same model with no
+  material (p = 0.004, PHX-1127); on HotpotQA's bridge questions 18 better and
+  42 worse (p = 0.003, PHX-1128). The passages arm leans the same way there
+  and is not clear of chance (13 / 14 on 2Wiki, 7 / 15 on HotpotQA). The
+  material prompt says "Answer the question using ONLY the material given":
+  where the material is silent, that sentence forbids what the prior knows.
+  The `_prior` variant drops "ONLY" and says what to do then -- "Answer the
+  question using the material given; where the material does not hold the
+  answer, answer from your own knowledge." -- and changes nothing else; it
+  suffixes onto passages, constellation_typed and constellation_sources_yn.
+  The runs: one sitting per corpus, the sampled 1,000 questions (seed 0),
+  deepseek-chat named, no fallback, behind the spend limit. 2Wiki on
+  data/mesh-2wiki, in the PHX-1131 sitting, with closed_book, passages,
+  passages_prior, constellation_typed, constellation_typed_prior,
+  constellation_sources_yn and constellation_sources_yn_prior among its arms.
+  HotpotQA on data/mesh-hotpotqa with those seven arms.
+  What the account implies, written before either sitting. Each is read on
+  the questions that do not name their answer (answer_unnamed: 2Wiki's 521
+  compositional and inference questions, HotpotQA's 811 bridge questions,
+  qa_datasets.POOLED_TYPES), where the fall was measured, for X in
+  constellation_typed and constellation_sources_yn, on each corpus. Tests are
+  the exact two-sided paired sign test on exact match; "holds" is X's
+  gold_in_context, which X and X_prior share.
+  (1) The instruction made the fall. On the questions whose gold X does not
+  hold, X_prior is ahead of X at p < 0.05. Contradicted if it is not.
+  (2) The fall is undone. On those questions X_prior is not behind
+  closed_book at p < 0.05. Contradicted if it is; undecided under fifty
+  discordant pairs.
+  (3) The permission costs nothing where the material holds the answer. On
+  the questions whose gold X holds, X_prior is not behind X at p < 0.05.
+  Contradicted if it is; undecided under fifty discordant pairs.
+  passages_prior is answered beside them with no expectation: whether the
+  permission does to plain retrieval what it does to the Constellation.
+  If (1) and (3) are met for an arm on both corpora, the fall below the prior
+  is the prompt's and not the substrate's, and the documents that quote it
+  (README.md, llms.txt, both by-type etappes) say so. If (1) is contradicted,
+  the cause stays open and they say that. Whether the harness's material
+  prompt changes for later runs is not decided here: it would make every
+  earlier run a different baseline.
+acceptance: >
+  The two sittings above, an etappe that marks each expectation met,
+  contradicted or undecided by its stated figure for each arm and corpus,
+  and the sentences that quote the fall corrected by the consequences
+  written above. A null or a contradiction, recorded, closes it. Costs
+  under 2 USD for both corpora.
+resolution: >
+  Done 2026-11-28 (docs/etappes/fair_passages_and_prior.md). The description
+  above stands as written; both sittings answered after it was committed.
+  2Wiki, in the PHX-1131 sitting, on the 521 questions that do not name their
+  answer: (1) met for both arms -- constellation_typed_prior against
+  constellation_typed 15 / 1 where the material misses,
+  constellation_sources_yn_prior 9 / 0; (2) undecided for both (13 / 12 and
+  11 / 9 against closed_book); (3) undecided for both (18 / 5 and 10 / 8).
+  HotpotQA, on data/mesh-hotpotqa, seven arms, 7,000 answers from
+  deepseek-chat (served by deepseek-flash), none failed, 1.25 USD, on the 811
+  bridge questions: (1) met for both arms (21 / 6, p = 0.006; 24 / 0,
+  p = 1e-7); (2) undecided for both (25 / 24 on 49 pairs, 19 / 15); (3)
+  undecided for both (16 / 7, 19 / 5). The fall itself, constellation_typed
+  against closed_book where its material misses, was 22 / 36 (p = 0.087) in
+  this sitting against PHX-1128's 18 / 42. Over all 1,000 questions the
+  permission lifts every arm on both corpora: 2Wiki +4.7, +3.7 and +5.8 on
+  passages; HotpotQA +2.9, +3.7 and +2.3, with five passages (57.4%) still
+  ahead of every Constellation arm. By the consequences above nothing changes
+  in the documents that quote the fall: (1) is met on both corpora and (3) is
+  undecided on both, so neither branch applies. The `_prior` arms' share of
+  the 2Wiki sitting (about 0.41 USD by prompt text) and the whole HotpotQA run
+  (1.25) come to about 1.7 USD; counting all seven arms the ticket names on
+  2Wiki by the same share, about 2.1, over the 2 USD the acceptance allowed. The
+  harness's material prompt is unchanged; whether it changes is not decided
+  here.
+relates_to:
+  - PHX-1127   # the fall on 2Wiki
+  - PHX-1128   # the fall on HotpotQA
+  - PHX-1131   # the 2Wiki sitting it shares
+  - PHX-1113   # the last one-sentence prompt variant, the pattern this follows
+linked_docs:
+  - docs/etappes/question_types.md
+  - docs/etappes/question_types_hotpotqa.md
+linked_scripts:
+  - scripts/mesh_qa_constellation.py
+  - src/theogony/mesh/eval/qa_mesh.py

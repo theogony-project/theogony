@@ -743,6 +743,10 @@ def build_cockpit_router() -> APIRouter:
         if raw_llm is not None:
             llm = raw_llm
         else:
+            # PHX-1136: the configured provider with its fallback and no spend limit. One call per
+            # operator request;
+            # a limit bounds a run, and needs a provider that can price a call's worst
+            # case, which the default (OpenAI) cannot.
             try:
                 llm = build_llm_from_settings(settings)
             except (ValueError, NotImplementedError):

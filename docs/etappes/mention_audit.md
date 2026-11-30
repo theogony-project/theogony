@@ -37,6 +37,9 @@
 **Status:** 2026-11-07, measured twice — the first pass on final
 descriptions, the second, reported here, on the descriptions the nodes were
 created with; PHX-1120 closed, PHX-1121 and PHX-1122 filed.
+**Since:** 2026-11-29, PHX-1135: at equal length, on the guarded build, the
+2Wiki accrual gain is not told apart from the build without accrual given as
+much text in more entities (53.0% against 51.1%, 80 / 61, p = 0.13; [`accrual_equal_length_2wiki.md`](accrual_equal_length_2wiki.md)).
 **Instrument:** `scripts/mesh_mention_audit.py` — `collect` over
 `data/mesh-2wiki-off` and `data/mesh-2wiki-on` (the PHX-1118 builds), `judge`
 with deepseek-chat, `export-blind` / `import-blind` for the second judge,

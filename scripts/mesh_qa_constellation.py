@@ -21,6 +21,26 @@ PHX-1114):
                              of its seed-touching entities (passage_k of them)
     constellation_sources_yn both
 
+Two questions about those, measured as arms beside them (PHX-1131, PHX-1132):
+
+    passages_yn / passages_long / passages_long_yn
+                             the passages arm with the yes/no sentence the sources
+                             arm had, and with as many passages as make it read
+                             as much text (--long-passage-k; --sizes-only finds it)
+    *_prior                  passages, the typed Constellation or the sources arm
+                             with the yes/no sentence, prompted to answer from the
+                             model's own knowledge where the material does not hold
+                             the answer
+
+One arm for whether accrual's gain is its length (PHX-1134):
+
+    constellation_typed_matched
+                             the typed Constellation with its entity list cut or
+                             extended, in ranking order, until the material is
+                             nearest the length the same question's material has
+                             on another build (--length-targets, a file
+                             --sizes-only --write-lengths wrote there)
+
 `constellation` against `vector_only` is the graph's own contribution; against
 `passages` it is whether the substrate's rendering competes with plain RAG at
 all. The founding corpus could not ask either question (PHX-1098: prior 86%).
@@ -50,23 +70,35 @@ import numpy as np
 from theogony.agents.factory import build_named_llm
 from theogony.agents.spend import run_paid
 from theogony.config.settings import Settings
-from theogony.mesh.eval.qa_answers import models_that_answered, summarise_qa_answers
+from theogony.mesh.eval.qa_answers import (
+    models_that_answered,
+    models_that_served,
+    summarise_qa_answers,
+)
 from theogony.mesh.eval.qa_datasets import POOLED_TYPES, load_dataset
 from theogony.mesh.eval.qa_mesh import (
     ALL_ARMS,
     BY_TYPE_TABLES,
+    DEFAULT_MATCHED_DEPTH,
     DEFAULT_PASSAGE_K,
-    EXTRA_ARMS,
+    MATCHED_ARMS,
     QA_ARMS,
     QA_PAIRS,
+    SourceIndex,
     answer_kind,
     answer_qa_set,
+    base_arm,
+    build_qa_jobs,
     by_type_lines,
     by_type_report,
+    matched_passage_k,
+    material_lengths,
     pair_by_type_lines,
     paired_by_kind,
     paired_qa,
     paragraph_of,
+    passage_length_curve,
+    prompt_sizes,
     summarise_by_kind,
     unit_rows,
 )
@@ -86,6 +118,158 @@ def _mean_em(rows: list[Any], arm: str) -> float:
     return sum(mine) / len(mine) if mine else float("nan")
 
 
+def _sizes_only(
+    args: argparse.Namespace,
+    runtime: MeshRuntime,
+    embed: Any,
+    questions: list[Any],
+    passages: list[Any],
+    passage_vectors: np.ndarray | None,
+    arms: tuple[str, ...],
+    targets: dict[str, int] | None,
+) -> None:
+    """The prompts of a run, built and measured, and no call made: what each
+    arm reads, how often its material holds the answer, and the passage budget
+    whose prompts read as much as the sources arm's (PHX-1131)."""
+    runtime.rebuild_csr()
+    retrieve_kwargs = {"k_seeds": args.seeds} if args.seeds is not None else {}
+    source_index = (
+        SourceIndex.from_runtime(runtime)
+        if any(base_arm(a) == "constellation_sources" for a in arms)
+        else None
+    )
+    t = time.perf_counter()
+    jobs = build_qa_jobs(
+        runtime,
+        embed,
+        questions,
+        passages,
+        passage_vectors,
+        arms=arms,
+        top_k=args.top_k,
+        passage_k=args.passage_k,
+        long_passage_k=args.long_passage_k,
+        source_index=source_index,
+        length_targets=targets,
+        matched_depth=args.matched_depth,
+        **retrieve_kwargs,
+    )
+    sizes = prompt_sizes(jobs)
+    print(f"{len(jobs)} prompts built in {time.perf_counter() - t:.0f} s, none sent")
+    print(f"\n{'arm':32s} {'mean chars':>11s} {'median':>8s} {'max':>7s} {'gold in ctx':>12s}")
+    for arm in arms:
+        row = sizes[arm]
+        print(
+            f"{arm:32s} {row['mean_chars']:11.0f} {row['median_chars']:8.0f} "
+            f"{row['max_chars']:7.0f} {row['gold_in_context']:12.1%}"
+        )
+    lengths = material_lengths(jobs)
+    matched = _matched_report(jobs, targets) if targets is not None else {}
+    for arm, row in matched.items():
+        print(
+            f"\n{arm}: material {row['mean_material_chars']:.0f} chars against a mean target of "
+            f"{row['mean_target_chars']:.0f} (mean gap {row['mean_abs_gap_chars']:.0f}, "
+            f"{row['short_of_target']:.0f} questions more than 10% short); "
+            f"{row['mean_entities_shown']:.1f} entities on average"
+        )
+    report: dict[str, Any] = {
+        "mesh": str(args.root),
+        "dataset": args.dataset,
+        "questions": len(questions),
+        "seed": args.seed,
+        "top_k": args.top_k,
+        "passage_k": args.passage_k,
+        "long_passage_k": args.long_passage_k,
+        "arms": sizes,
+    }
+    if matched:
+        report["matched_arm"] = matched
+        report["length_targets"] = str(args.length_targets)
+        report["matched_depth"] = args.matched_depth
+    target_arm = next((a for a in arms if base_arm(a) == "constellation_sources"), None)
+    if passage_vectors is not None and target_arm is not None:
+        curve = passage_length_curve(
+            passage_vectors,
+            [embed(q.question) for q in questions],
+            questions,
+            passages,
+            max_k=args.curve_max_k,
+        )
+        target = sizes[target_arm]["mean_chars"]
+        k = matched_passage_k(curve, target)
+        print(f"\npassages by budget k (mean chars, gold in ctx); {target_arm} reads {target:.0f}")
+        for row in curve:
+            mark = "  <- matched" if int(row["k"]) == k else ""
+            print(
+                f"  k={int(row['k']):3d} {row['mean_chars']:8.0f} "
+                f"{row['gold_in_context']:7.1%}{mark}"
+            )
+        if k is None:
+            print(f"no budget up to k={args.curve_max_k} reads as much; raise --curve-max-k")
+        report["passage_curve"] = curve
+        report["matched"] = {"arm": target_arm, "mean_chars": target, "long_passage_k": k}
+    if args.write_lengths:
+        args.write_lengths.parent.mkdir(parents=True, exist_ok=True)
+        args.write_lengths.write_text(
+            json.dumps(
+                {
+                    "mesh": str(args.root),
+                    "dataset": args.dataset,
+                    "questions": len(questions),
+                    "seed": args.seed,
+                    "top_k": args.top_k,
+                    "material_chars": lengths,
+                },
+                indent=1,
+            ),
+            encoding="utf-8",
+        )
+        print(f"lengths written: {args.write_lengths}")
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(f"written: {args.out}")
+
+
+def _matched_report(jobs: list[Any], targets: dict[str, int]) -> dict[str, dict[str, float]]:
+    """How near the matched arm came to its targets (PHX-1134)."""
+    out: dict[str, dict[str, float]] = {}
+    for arm in MATCHED_ARMS:
+        mine = [j.result for j in jobs if j.result.arm == arm]
+        if not mine:
+            continue
+        gaps = [(r.material_chars or 0) - targets[r.qid] for r in mine]
+        out[arm] = {
+            "mean_material_chars": float(np.mean([r.material_chars or 0 for r in mine])),
+            "mean_target_chars": float(np.mean([targets[r.qid] for r in mine])),
+            "mean_abs_gap_chars": float(np.mean([abs(g) for g in gaps])),
+            "short_of_target": float(
+                sum(1 for r, g in zip(mine, gaps, strict=True) if g < -0.1 * targets[r.qid])
+            ),
+            "mean_entities_shown": float(np.mean([r.entities_shown or 0 for r in mine])),
+        }
+    return out
+
+
+def _load_targets(args: argparse.Namespace) -> dict[str, int] | None:
+    """The matched arm's per-question targets, from a lengths file another
+    build's --sizes-only --write-lengths wrote; checked against this run's
+    question set."""
+    if args.length_targets is None:
+        return None
+    data = json.loads(args.length_targets.read_text(encoding="utf-8"))
+    for key in ("dataset", "seed", "top_k"):
+        if data.get(key) != getattr(args, key):
+            raise SystemExit(
+                f"{args.length_targets}: {key} is {data.get(key)!r}, this run's is "
+                f"{getattr(args, key)!r}"
+            )
+    by_arm = data["material_chars"]
+    if args.length_arm not in by_arm:
+        raise SystemExit(f"{args.length_targets} holds no lengths for {args.length_arm!r}")
+    return {str(qid): int(chars) for qid, chars in by_arm[args.length_arm].items()}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path, required=True)
@@ -99,6 +283,43 @@ def main() -> None:
     ap.add_argument("--arms", default=",".join(QA_ARMS), help=f"any of {','.join(ALL_ARMS)}")
     ap.add_argument("--top-k", type=int, default=DEFAULT_TOP_K, help="entities for the mesh arms")
     ap.add_argument("--passage-k", type=int, default=DEFAULT_PASSAGE_K)
+    ap.add_argument(
+        "--long-passage-k",
+        type=int,
+        default=None,
+        help="passages for the passages_long arms (PHX-1131)",
+    )
+    ap.add_argument(
+        "--sizes-only",
+        action="store_true",
+        help="no model: count each arm's prompt length and answer ceiling, and the passage "
+        "budget that reads as much as the sources arm (PHX-1131)",
+    )
+    ap.add_argument(
+        "--curve-max-k", type=int, default=40, help="passage budgets --sizes-only tries"
+    )
+    ap.add_argument(
+        "--write-lengths",
+        type=Path,
+        help="with --sizes-only: write each question's material length per arm, the "
+        "targets of a matched arm on another build (PHX-1134)",
+    )
+    ap.add_argument(
+        "--length-targets",
+        type=Path,
+        help="a --write-lengths file from another build: the matched arm's targets",
+    )
+    ap.add_argument(
+        "--length-arm",
+        default="constellation_typed",
+        help="whose lengths in --length-targets the matched arm is held to",
+    )
+    ap.add_argument(
+        "--matched-depth",
+        type=int,
+        default=DEFAULT_MATCHED_DEPTH,
+        help="entities retrieved when a target is longer than the material at --top-k",
+    )
     ap.add_argument("--seeds", type=int, default=None, help="k_seeds for the constellation arm")
     ap.add_argument(
         "--name-anchor-span",
@@ -121,6 +342,10 @@ def main() -> None:
     ap.add_argument("--passage-vectors", type=Path, help="default: <root>/passage_vectors.npy")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
+    if args.curve_max_k < 1:
+        ap.error("--curve-max-k must be at least 1")
+    if args.write_lengths and not args.sizes_only:
+        ap.error("--write-lengths needs --sizes-only")
 
     settings = Settings()
     arms = tuple(a.strip() for a in args.arms.split(",") if a.strip())
@@ -128,11 +353,14 @@ def main() -> None:
         args.dataset, args.cache_dir, max_questions=args.max_questions, seed=args.seed
     )
     questions = data.questions[: args.limit] if args.limit else data.questions
+    targets = _load_targets(args)
     runtime = MeshRuntime.open(args.root)
     embedder = BGESmallEnEmbedder()
 
     vectors_path = args.passage_vectors or (args.root / "passage_vectors.npy")
-    if "passages" in arms:
+    # The passages arms read them, and --sizes-only measures a passage budget
+    # against the sources arm.
+    if any(base_arm(a) in ("passages", "passages_long") for a in arms) or args.sizes_only:
         if vectors_path.exists():
             passage_vectors = np.load(vectors_path)
         else:
@@ -156,6 +384,10 @@ def main() -> None:
     def embed(text: str) -> list[float]:
         return cache[text]
 
+    if args.sizes_only:
+        _sizes_only(args, runtime, embed, questions, data.passages, passage_vectors, arms, targets)
+        return
+
     # A measurement answers with the model it names or not at all: the project's
     # default fallback (another provider when the primary call fails) once
     # answered about half of four runs with claude-sonnet-4-6 while their
@@ -171,7 +403,8 @@ def main() -> None:
     print(
         f"model={settings.llm.provider}/{settings.llm.model_id or '<default>'} mesh={args.root} "
         f"ticks={runtime.tick_count()} questions={len(questions)} arms={','.join(arms)} "
-        f"top_k={args.top_k} passage_k={args.passage_k} k_seeds={k_seeds} "
+        f"top_k={args.top_k} passage_k={args.passage_k} "
+        f"long_passage_k={args.long_passage_k} k_seeds={k_seeds} "
         f"-> {len(questions) * len(arms)} calls"
     )
     t = time.perf_counter()
@@ -189,7 +422,10 @@ def main() -> None:
             arms=arms,
             top_k=args.top_k,
             passage_k=args.passage_k,
+            long_passage_k=args.long_passage_k,
             concurrency=args.concurrency,
+            length_targets=targets,
+            matched_depth=args.matched_depth,
             **retrieve_kwargs,
         ),
     )
@@ -197,7 +433,8 @@ def main() -> None:
     summary = summarise_qa_answers(results)
     answered = models_that_answered(results)
     named = settings.llm.model_id
-    print(f"answered by: {answered}")
+    served = models_that_served(results)
+    print(f"answered by: {answered}  served by (as the responses name it): {served}")
     if any(model not in (named, "none") for model in answered):
         print(f"WARNING: answers from a model other than {named!r}: {answered}")
     if answered.get("none"):
@@ -251,7 +488,7 @@ def main() -> None:
             )
             # The repairs' finish lines are read by kind (PHX-1113: the yes/no
             # questions and what the variant costs on the rest).
-            if arm in EXTRA_ARMS:
+            if arm not in QA_ARMS:
                 by_kind_pairs = paired_by_kind(results, arm=arm, baseline=base)
                 paired_by_kind_tables[f"{arm}_vs_{base}"] = by_kind_pairs
                 for kind, pk in by_kind_pairs.items():
@@ -286,12 +523,18 @@ def main() -> None:
                     "questions": len(questions),
                     "top_k": args.top_k,
                     "passage_k": args.passage_k,
+                    "long_passage_k": args.long_passage_k,
+                    "length_targets": str(args.length_targets) if targets else None,
+                    "length_arm": args.length_arm if targets else None,
+                    "matched_depth": args.matched_depth if targets else None,
                     "k_seeds": k_seeds,
                     "name_anchor_span": args.name_anchor_span,
                     "name_anchor_unicode": args.name_anchor_unicode,
                     "seed": args.seed,
                     # who actually answered, per model (PHX-1123)
                     "answered_by": answered,
+                    # what each response says served it, behind the name (PHX-1125)
+                    "served_by_answer": served,
                     # what it cost, and the model the provider says served the name (PHX-1124)
                     "spent_usd": round(llm.spent_usd, 4),
                     "spend_limit_usd": llm.limit_usd,
@@ -315,6 +558,9 @@ def main() -> None:
                             "gold_in_context": r.gold_in_context,
                             "attached_passages": r.attached_passages,
                             "model": r.model,
+                            "served_model": r.served_model,
+                            "material_chars": r.material_chars,
+                            "entities_shown": r.entities_shown,
                         }
                         for r in results
                     ],

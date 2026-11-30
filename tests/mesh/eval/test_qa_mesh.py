@@ -224,7 +224,9 @@ def test_the_four_arms_are_built_on_one_question_and_scored_alike(tmp_path) -> N
             arms=ALL_ARMS,
             top_k=10,
             passage_k=2,
+            long_passage_k=3,
             concurrency=2,
+            length_targets={"q1": 200, "q2": 200},
         )
     )
     assert len(results) == len(ALL_ARMS) * 2, "the SourceIndex is built by the run when needed"
@@ -250,6 +252,174 @@ def test_the_four_arms_are_built_on_one_question_and_scored_alike(tmp_path) -> N
     summary = summarise_qa_answers(results)
     assert set(summary) == set(ALL_ARMS)
     assert summary["closed_book"]["exact_match"] == 0.5
+
+
+def test_the_prompt_variants_leave_the_measured_arms_as_they_were() -> None:
+    """PHX-1131 / PHX-1132 add arms by suffix; the arms already measured must
+    keep their system prompts byte for byte, or the old runs stop being the
+    baseline of the new ones."""
+    from theogony.mesh.eval.qa_mesh import FAIRNESS_ARMS, PRIOR_ARMS, base_arm, system_prompt
+
+    ask = (
+        "Reply with the shortest span that answers it — a name, a date, a phrase — "
+        "and nothing else. No sentence, no explanation."
+    )
+    material = f"Answer the question using ONLY the material given. {ask}"
+    yes_no = (
+        "If the question is a yes/no question — it begins with Are, Is, Do, Does, Did, "
+        "Was, Were or Has — answer yes or no."
+    )
+    assert system_prompt("closed_book") == f"Answer the question from your own knowledge. {ask}"
+    for arm in ("passages", "vector_only", "constellation_typed", "constellation_sources"):
+        assert system_prompt(arm) == material, arm
+    for arm in ("constellation_typed_yn", "constellation_sources_yn"):
+        assert system_prompt(arm) == f"{material} {yes_no}", arm
+
+    assert system_prompt("passages_yn") == system_prompt("constellation_sources_yn")
+    assert system_prompt("passages_long") == material
+    for arm in PRIOR_ARMS:
+        prompt = system_prompt(arm)
+        assert "ONLY" not in prompt and "from your own knowledge" in prompt, arm
+        assert prompt.endswith(yes_no) == ("_yn" in arm), arm
+    assert set(FAIRNESS_ARMS + PRIOR_ARMS) <= set(ALL_ARMS)
+    assert base_arm("constellation_sources_yn_prior") == "constellation_sources"
+    assert base_arm("passages_long_yn") == "passages_long"
+
+
+def _entity_lines(prompt: str) -> list[str]:
+    material = prompt.split("\n\nQuestion: ")[0]
+    entities = material.split("Entities:\n", 1)[1].split("\n\nRelations between them:")[0]
+    return [line for line in entities.split("\n") if line]
+
+
+def test_the_matched_arm_holds_the_material_to_a_length(tmp_path) -> None:
+    """PHX-1134: the matched arm cuts or extends the typed Constellation's
+    entity list, in ranking order and with every description whole, to the
+    length it is given per question; beside it the typed arm's prompt is the
+    one it was, and held to its own length the matched arm is the typed arm."""
+    from theogony.mesh.eval.qa_mesh import MATCHED_ARMS, material_lengths, system_prompt
+
+    runtime, _ = _ingest(tmp_path)
+    runtime.rebuild_csr()
+    q = QAQuestion(
+        qid="q1",
+        question="Who was the father of Marie of Hanover?",
+        answer="George V of Hanover",
+        gold_idxs={0},
+    )
+
+    def jobs(arms, **kw):  # type: ignore[no-untyped-def]
+        return build_qa_jobs(runtime, _embed, [q], PASSAGES, None, arms=arms, top_k=2, **kw)
+
+    (typed,) = jobs(("constellation_typed",))
+    material = typed.result.material_chars
+    assert material == len(typed.prompt) - len("Material:\n\n\nQuestion: ") - len(q.question)
+    assert material_lengths([typed]) == {"constellation_typed": {"q1": material}}
+    assert typed.result.entities_shown is None
+
+    beside = jobs(("constellation_typed", *MATCHED_ARMS), length_targets={"q1": material})
+    assert beside[0].prompt == typed.prompt, "the typed arm is unchanged beside the matched arm"
+    assert beside[1].prompt == typed.prompt and beside[1].system == system_prompt(
+        "constellation_typed"
+    )
+    assert beside[1].result.entities_shown == len(_entity_lines(typed.prompt)) == 2
+
+    (short,) = jobs(MATCHED_ARMS, length_targets={"q1": 1})
+    assert short.result.entities_shown == 1, "one entity at least"
+    assert _entity_lines(short.prompt) == _entity_lines(typed.prompt)[:1], "a prefix, whole"
+    assert short.result.material_chars < material
+
+    (long,) = jobs(MATCHED_ARMS, length_targets={"q1": 100_000}, matched_depth=10)
+    assert long.result.entities_shown is not None and long.result.entities_shown > 2
+    assert long.result.material_chars > material, "longer from a deeper retrieval"
+
+    with pytest.raises(ValueError, match="length_targets"):
+        jobs(MATCHED_ARMS)
+    with pytest.raises(ValueError, match="no length target"):
+        jobs(MATCHED_ARMS, length_targets={"q2": 10})
+    with pytest.raises(ValueError, match="matched_depth"):
+        jobs(MATCHED_ARMS, length_targets={"q1": 10}, matched_depth=1)
+
+
+def test_a_prefix_of_every_entity_is_the_constellation_itself(tmp_path) -> None:
+    """PHX-1134: cutting keeps the ranking, the anchors and the edges among what
+    is kept, so the prefix of all entities renders byte for byte the same, and
+    the nearest length wins with ties going to fewer entities."""
+    from theogony.mesh.eval.qa_mesh import constellation_prefix, fit_to_length
+    from theogony.mesh.retrieval.constellation import render_constellation
+    from theogony.mesh.retrieval.retrieve import retrieve
+
+    runtime, _ = _ingest(tmp_path)
+    runtime.rebuild_csr()
+    question = "Who was the father of Marie of Hanover?"
+    c = retrieve(runtime, _embed(question), query=question, top_k=10, record_firing=False)
+    constellation = c.constellation
+    content = [n for n in constellation.nodes if not n.is_source_anchor]
+    assert len(content) >= 3
+    whole = render_constellation(constellation, typed_only=True)
+    assert render_constellation(constellation_prefix(constellation, len(content))) == whole
+    two = constellation_prefix(constellation, 2)
+    kept = {n.node_id for n in two.nodes}
+    assert [n.node_id for n in two.nodes if not n.is_source_anchor] == [
+        n.node_id for n in content[:2]
+    ]
+    assert all(e.source_id in kept and e.target_id in kept for e in two.edges)
+    text, n = fit_to_length(constellation, len(whole))
+    assert (text, n) == (whole, len(content))
+    one = render_constellation(constellation_prefix(constellation, 1), typed_only=True)
+    assert fit_to_length(constellation, 0) == (one, 1)
+
+
+def test_the_long_passages_arm_reads_its_own_budget(tmp_path) -> None:
+    """PHX-1131: `passages_long` reads `long_passage_k` passages beside a
+    `passages` arm at `passage_k`, in one run, and refuses to guess a budget."""
+    from theogony.mesh.eval.qa_mesh import (
+        matched_passage_k,
+        passage_length_curve,
+        prompt_sizes,
+    )
+
+    runtime, _ = _ingest(tmp_path)
+    q = QAQuestion(
+        qid="q1",
+        question="Who was the father of Marie of Hanover?",
+        answer="George V of Hanover",
+        gold_idxs={0},
+    )
+    vectors = unit_rows(np.asarray([_embed(paragraph_of(p)) for p in PASSAGES], dtype=np.float32))
+    with pytest.raises(ValueError, match="long_passage_k"):
+        build_qa_jobs(runtime, _embed, [q], PASSAGES, vectors, arms=("passages_long",))
+    jobs = build_qa_jobs(
+        runtime,
+        _embed,
+        [q],
+        PASSAGES,
+        vectors,
+        arms=("passages", "passages_long", "passages_long_yn", "passages_prior"),
+        passage_k=1,
+        long_passage_k=3,
+    )
+    by_arm = {j.result.arm: j for j in jobs}
+    assert "[1] " in by_arm["passages"].prompt and "[2] " not in by_arm["passages"].prompt
+    assert "[3] " in by_arm["passages_long"].prompt
+    assert by_arm["passages_long_yn"].prompt == by_arm["passages_long"].prompt
+    assert by_arm["passages_prior"].prompt == by_arm["passages"].prompt, "only the system differs"
+    assert by_arm["passages_long"].result.gold_in_context, "all three passages: George is named"
+
+    sizes = prompt_sizes(jobs)
+    assert sizes["passages_long"]["mean_chars"] > sizes["passages"]["mean_chars"]
+    assert sizes["passages_long"]["questions"] == 1.0
+    curve = passage_length_curve(vectors, [_embed(q.question)], [q], PASSAGES, max_k=3)
+    assert [int(r["k"]) for r in curve] == [1, 2, 3]
+    assert curve[0]["mean_chars"] == pytest.approx(sizes["passages"]["mean_chars"])
+    assert curve[2]["mean_chars"] == pytest.approx(sizes["passages_long"]["mean_chars"])
+    assert matched_passage_k(curve, curve[1]["mean_chars"]) == 2, "the smallest budget that reaches"
+    assert matched_passage_k(curve, curve[1]["mean_chars"] + 1) == 3
+    assert matched_passage_k(curve, 10**9) is None, "a budget that reads less is not a match"
+    with pytest.raises(ValueError, match="long_passage_k >= 1"):
+        build_qa_jobs(
+            runtime, _embed, [q], PASSAGES, vectors, arms=("passages_long",), long_passage_k=0
+        )
 
 
 def test_gold_in_context_is_a_token_match_not_a_substring(tmp_path) -> None:
@@ -737,12 +907,12 @@ def test_the_question_type_travels_from_the_question_to_its_answers(tmp_path) ->
 def test_the_harness_passes_the_accrual_switch_to_the_reader(tmp_path) -> None:
     """PHX-1118: both arms of the measurement are built through this helper."""
     off = MeshRuntime(tmp_path / "off", semantic_dim=8, frame_dim=8)
-    off_report = asyncio.run(ingest_cached_readings(off, PASSAGES, READINGS))
+    off_report = asyncio.run(
+        ingest_cached_readings(off, PASSAGES, READINGS, accrue_descriptions=False)
+    )
     assert off_report.report["descriptions_revised"] == 0
     on = MeshRuntime(tmp_path / "on", semantic_dim=8, frame_dim=8)
-    on_report = asyncio.run(
-        ingest_cached_readings(on, PASSAGES, READINGS, accrue_descriptions=True)
-    )
+    on_report = asyncio.run(ingest_cached_readings(on, PASSAGES, READINGS))
     assert on_report.report["descriptions_revised"] >= 1
     george = next(
         n
@@ -766,15 +936,17 @@ class _AnsweredBy:
 
     model_id = "deepseek-chat|fallback:claude-sonnet-4-6"
 
-    def __init__(self, model: str, *, fail: bool = False) -> None:
-        self.model, self.fail = model, fail
+    def __init__(self, model: str, *, fail: bool = False, served: str = "") -> None:
+        self.model, self.fail, self.served = model, fail, served
 
     async def complete(self, prompt: str, **_: object):  # type: ignore[no-untyped-def]
         from theogony.agents.llm import LLMResult
 
         if self.fail:
             raise RuntimeError("402 Insufficient Balance")
-        return LLMResult(text="George V of Hanover", model_id=self.model)
+        return LLMResult(
+            text="George V of Hanover", model_id=self.model, served_model_id=self.served
+        )
 
 
 def _one_question() -> list[QAQuestion]:
@@ -815,8 +987,16 @@ def test_each_answer_records_the_model_that_gave_it(tmp_path, monkeypatch) -> No
     assert all(r.answer == "" and r.model is None for r in failed)
     assert models_that_answered(failed) == {"none": 2}
 
+    # PHX-1125: the name asked for and the model the response names, both kept
+    from theogony.mesh.eval.qa_answers import models_that_served
 
-def _run_file(path, *, answered_by):  # type: ignore[no-untyped-def]
+    served = run(_AnsweredBy("deepseek-chat", served="deepseek-flash"))
+    assert {(r.model, r.served_model) for r in served} == {("deepseek-chat", "deepseek-flash")}
+    assert models_that_served(served) == {"deepseek-flash": 2}
+    assert models_that_served(failed) == {"none": 2}
+
+
+def _run_file(path, *, answered_by, served_by=None):  # type: ignore[no-untyped-def]
     run = {
         "model": "deepseek/deepseek-chat",
         "mesh": "m",
@@ -833,6 +1013,8 @@ def _run_file(path, *, answered_by):  # type: ignore[no-untyped-def]
              "em": 1.0, "f1": 1.0, "gold_in_context": True, "attached_passages": None}
         ],
     }  # fmt: skip
+    if served_by is not None:
+        run["served_by_answer"] = served_by
     path.write_text(json.dumps(run), encoding="utf-8")
     return path
 
@@ -862,3 +1044,31 @@ def test_the_pairing_refuses_a_run_another_model_answered(tmp_path, monkeypatch,
     monkeypatch.setattr(sys, "argv", ["pair", "--a", str(clean), "--b", str(failed)])
     pairing.main()
     assert "4 calls of B failed" in capsys.readouterr().err
+
+
+def test_the_pairing_refuses_runs_served_by_different_models(tmp_path, monkeypatch) -> None:
+    """PHX-1125: two runs under one name, served by different models, are not a
+    pairing of one model."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[3] / "scripts" / "mesh_qa_pair_runs.py"
+    spec = importlib.util.spec_from_file_location("mesh_qa_pair_runs", script)
+    assert spec is not None and spec.loader is not None
+    pairing = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pairing)
+    flash = _run_file(
+        tmp_path / "a.json", answered_by={"deepseek-chat": 1}, served_by={"deepseek-flash": 1}
+    )
+    other = _run_file(
+        tmp_path / "b.json", answered_by={"deepseek-chat": 1}, served_by={"deepseek-v4-flash": 1}
+    )
+    same = _run_file(
+        tmp_path / "c.json", answered_by={"deepseek-chat": 1}, served_by={"deepseek-flash": 1}
+    )
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(flash), "--b", str(other)])
+    with pytest.raises(SystemExit, match="not one model behind the name"):
+        pairing.main()
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(flash), "--b", str(same)])
+    pairing.main()

@@ -199,6 +199,10 @@ async def _tick_mnemosyne(
     started_at = datetime.now(UTC)
     pool = VerificationPool(settings)
     llm = None
+    # PHX-1136: the configured provider with its fallback and no spend limit. One operator
+    # tick, a handful of calls;
+    # a limit bounds a run, and needs a provider that can price a call's worst
+    # case, which the default (OpenAI) cannot.
     with contextlib.suppress(ValueError):
         llm = build_llm_from_settings(settings)
     try:

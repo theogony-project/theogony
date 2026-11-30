@@ -470,3 +470,63 @@ async def test_a_tick_after_a_merge_does_not_resurrect_the_absorbed_topology(
     live = {str(n.id) for n in runtime.nodes.iter_consolidated()}
     for edge in runtime.edges.load_all_edges():
         assert str(edge.source_id) in live and str(edge.target_id) in live
+
+
+class _RaisingLLM:
+    model_id = "stub-1"
+
+    def __init__(self, exc: Exception) -> None:
+        self.exc = exc
+        self.calls = 0
+
+    async def complete(self, prompt: str, **kwargs: object) -> object:
+        self.calls += 1
+        raise self.exc
+
+
+@pytest.mark.asyncio
+async def test_a_stop_is_neither_a_verdict_nor_a_description() -> None:
+    """PHX-1126: the adjudicator and the describer retry a provider error and
+    then give up quietly, which is right for an error and wrong for a stop: a
+    run that cannot pay for the next call ends, at the first call, with its
+    reason."""
+    from theogony.agents.spend import AccountCannotPay
+    from theogony.mesh.runtime.consolidation import LLMAdjudicator, LLMDescriber, MergeProposal
+
+    anchor = _node("Zeus", "king of the gods", ["Zeus"])
+    member = _node("Zeus", "son of Cronos", ["Zeus"])
+    proposal = MergeProposal(str(anchor.id), str(member.id), "zeus", "tag", ("zeus",), 0.9, 0.5)
+    llm = _RaisingLLM(AccountCannotPay("no balance"))
+    with pytest.raises(AccountCannotPay):
+        await LLMAdjudicator(llm).judge(proposal, anchor, member)
+    assert llm.calls == 1, "a stop is not retried"
+    llm = _RaisingLLM(AccountCannotPay("no balance"))
+    with pytest.raises(AccountCannotPay):
+        await LLMDescriber(llm).describe(anchor, [member])
+    assert llm.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_the_verdicts_are_handed_out_before_the_describer_can_stop_the_pass(
+    tmp_path: Path,
+) -> None:
+    """PHX-1126: adjudication is paid for first; a stop in the describer must
+    not lose it, so the pass hands the verdicts out as soon as it has them."""
+    from theogony.agents.spend import SpendLimitReached
+
+    class _StoppingDescriber:
+        model_id = "stub"
+
+        async def describe(self, survivor, members):  # type: ignore[no-untyped-def]
+            raise SpendLimitReached("limit")
+
+    runtime, _ = _founding_shaped_mesh(tmp_path)
+    kept: list[list[MergeVerdict]] = []
+    with pytest.raises(SpendLimitReached):
+        await run_consolidation(
+            runtime,
+            adjudicator=_ScriptedAdjudicator({"her father": "same"}),
+            describer=_StoppingDescriber(),
+            on_verdicts=kept.append,
+        )
+    assert len(kept) == 1 and any(v.decision == "same" for v in kept[0])

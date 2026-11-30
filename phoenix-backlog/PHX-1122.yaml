@@ -1,7 +1,7 @@
 id: PHX-1122
 category: substrate-ingestion
 priority: high
-status: open
+status: done
 generation_target: MESH — EagerLinker identity resolution (PHX-1051 naming guard, v3)
 title: "The naming guard takes a tag that names a related entity, or a category noun inside the label, as naming the node"
 filed_by: Claude Code (2026-11-07, from the PHX-1120 audit)
@@ -43,10 +43,37 @@ acceptance: >
   and the gold-name control of scripts/mesh_identity_controls.py, and the
   answer arms of scripts/mesh_qa_constellation.py in one sitting against an
   unchanged baseline. A null result, recorded, closes it.
+resolution: >
+  Done 2026-11-28 (docs/etappes/naming_guard.md); whether the guard replaces
+  v2 is for human review, since it changes the linker's identity rule
+  (PHX-1051). A names guard, built as a switch beside v2 (naming_guard
+  "names", and "names_entities" for entity mentions only), on the 2Wiki mesh
+  rebuilt from the same readings. Both judges, deepseek-chat and Claude Opus
+  5.5 (kappa 0.94 on the sample): of 400 random links none sits wrong on a
+  node of another name (PHX-1120: 45), and named re-mentions are wrong 6 of
+  98 decided (PHX-1120: 6 of 77) -- both met. Of 2,000 sampled moves by name,
+  1,519 better and 9 worse where the judges agree. Not met: without
+  fragmenting -- about 875 of the 6,249 moves leave an entity on a second
+  node, and four gold answers stand on two nodes of one entity. The answer
+  sitting, shared with PHX-1121's builds: the typed Constellation 47.1% under
+  v2, 51.7% under names (90 / 44, p = 9e-5), 51.5% under names_entities
+  (85 / 41); with the yes/no sentence +1.4 (72 / 58, p = 0.25); the sources
+  arm with the sentence +2.1 (69 / 48, p = 0.06); no arm loses significantly.
+  The base rate is a random draw of the names build's links, not the control
+  of unmoved mentions the acceptance names; that control, in the sample's
+  items, reads 3 right and 1 wrong on a node of another name and 2 wrong of
+  84 decided named re-mentions where both judges agree. The default stays v2.
 relates_to:
   - PHX-1051   # the guard this tightens
   - PHX-1120   # the audit that measured it
+  - PHX-1121   # the same-name extension of the audit, and the answer sitting it shares
+  - PHX-1123   # the fallback fix; the answer sitting it discarded was made again on 2026-11-28
+linked_docs:
+  - docs/etappes/mention_audit.md
+  - docs/etappes/naming_guard.md
 linked_scripts:
   - src/theogony/mesh/ingestion/linker.py
   - src/theogony/mesh/ingestion/concept_resolver.py
   - scripts/mesh_mention_audit.py
+  - scripts/mesh_identity_controls.py
+  - scripts/mesh_qa_mesh_ingest.py

@@ -44,3 +44,27 @@ def test_verify_metadata_flags_title_and_author_drift() -> None:
     assert len(mismatches) == 2
     assert any("title" in m for m in mismatches)
     assert any("authors" in m for m in mismatches)
+
+
+def test_the_spend_limit_reaches_every_source_read(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """PHX-1126: each source is its own `mesh ingest`; the limit is passed to it."""
+    import subprocess
+
+    work = founding.MANIFEST[0]
+    raw = tmp_path / "raw.txt"
+    raw.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(founding, "download_text", lambda w, d: raw)
+    monkeypatch.setattr(founding, "slice_work_text", lambda w, text: "sliced")
+    seen: list[list[str]] = []
+
+    def run(cmd, **kwargs):  # type: ignore[no-untyped-def]
+        seen.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(founding.subprocess, "run", run)
+    assert founding.ingest_work(work, mesh_root="m", raw_dir=tmp_path, paragraphs=1)
+    assert founding.ingest_work(
+        work, mesh_root="m", raw_dir=tmp_path, paragraphs=1, spend_limit_usd=0.5
+    )
+    assert "--spend-limit-usd" not in seen[0]
+    assert seen[1][-2:] == ["--spend-limit-usd", "0.5"]
