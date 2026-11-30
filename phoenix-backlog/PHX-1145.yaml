@@ -1,0 +1,72 @@
+id: PHX-1145
+category: substrate-retrieval
+priority: low
+status: in_progress
+generation_target: MESH — retrieval seeding (name anchors), answer benchmark
+title: "Seven names no name anchor reads: longer than six words, or punctuation the label index and the tokenizer fold differently"
+filed_by: Claude Code (2026-11-30, from PHX-1140)
+created_at: 2026-11-30
+description: >
+  Found in PHX-1140 (docs/etappes/seed_mechanism.md): on 2Wiki the wide
+  anchors of PHX-1142 (spans of six words, any script) still miss seven of
+  the 58 naming questions eight seeds reach. Five names are longer than six
+  tokens: "Music For The Advancement Of Hip Hop" (7), "Le Foto Proibite Di
+  Una Signora Per Bene" (8), "Wherever I Lay My Hat (That'S My Home)" (8),
+  "The Last Paradises: On The Track Of Rare Animals" (9), "Una Prostituta Al
+  Servizio Del Pubblico E In Regola Con Le Leggi Dello Stato" (14). On two the
+  label index and the anchor tokenizer fold the name differently: the index
+  stores "O.K. Connery" as `ok connery` while the joined tokens ask
+  `o k connery`, and it keeps a double space where "To Mary – with Love" had
+  a dash.
+  Built 2026-11-30 (17797e7): retrieve(name_anchor_raw_spans=True), and
+  --name-anchor-raw-spans in scripts/mesh_qa_constellation.py, look a span up
+  as the question wrote it, from its first token's start to its last token's
+  end, so the index folds it with the same function as the label. Off by
+  default.
+  The measurement, on data/mesh-2wiki and data/mesh-hotpotqa, the cached
+  1,000 questions of each (all of them; the sampling seed has no effect), the
+  typed Constellation at top_k 50, k_seeds=1, name anchors in any script.
+  Four settings: w6, PHX-1142's wide anchors (span 6, joined tokens); r6, r9
+  and r14, raw spans of at most 6, 9 and 14 tokens. First the material of all
+  four, counted per question with no model call
+  (data/run_reports/phx1145/spans_ceiling.py, which calls build_qa_jobs
+  directly). Then one answer sitting per mesh, w6 against the setting chosen
+  by the rule below: deepseek-chat named, no fallback, behind the spend
+  limit; SQuAD exact match; the exact two-sided paired sign test. The
+  verdicts come from data/run_reports/phx1145/verdicts.py, written before the
+  count. What was known: w6's material and answers on 2Wiki (PHX-1140's w1,
+  the same prompts), and that re-asking those prompts changes the exact
+  match of 28 to 35 2Wiki questions. Written before the material count and
+  before any answer:
+  (M1) On 2Wiki, r6's material holds the gold on the two questions of the two
+  punctuation names, r9's also on the four questions of the names of seven
+  to nine tokens, and r14's on all seven. Contradicted if any of these fails.
+  (M2) On each mesh, each raw setting's material misses the gold on at most
+  three questions w6's holds. Contradicted if more.
+  The rule for the span limit, written first: the smallest of 6, 9 and 14 at
+  which the raw spans hold the gold on all seven with (M2) met on both
+  meshes; if none does, the largest that meets (M2) on both.
+  (A) On each mesh, the chosen setting does not answer worse than w6:
+  contradicted if w6 is ahead at p < 0.05, or if w6's net lead (better minus
+  worse) is ten questions or more; met otherwise. A change that reaches a
+  handful of questions cannot gather fifty discordant ones, so this bound
+  replaces the fifty-discordant rule here (as PHX-1143 did).
+  Consequences, written first. If (M1), (M2) and (A) are met, raw spans at
+  the chosen limit join the wide anchors as the option PHX-1144 measures for
+  a default. If (M2) or (A) is contradicted, raw spans stay a separate option
+  and PHX-1144 measures PHX-1142's setting. A contradicted (M1) means the
+  trace's account of the seven is wrong, and it is reported. No default
+  changes here.
+remaining: >
+  The material count, the sitting, the etappe.
+acceptance: >
+  The anchors and the label index fold names the same way and a span limit
+  is chosen by measurement, with the material counted and, if it moves, the
+  answers. A recorded null counts. About 4,000 calls, under 1 USD.
+relates_to:
+  - PHX-1140   # where the seven names were traced
+  - PHX-1142   # the wide anchors
+  - PHX-1144   # whether the wider anchors become the default
+  - PHX-1143   # a bound in place of the fifty-discordant rule
+linked_scripts:
+  - scripts/mesh_qa_constellation.py
