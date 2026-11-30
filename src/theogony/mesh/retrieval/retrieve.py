@@ -268,8 +268,9 @@ def _name_anchor_seeds(
     # such names, left unanchored, and the 58th, "O.K. Connery", is a third
     # kind: the tokenizer splits it at the periods while the label index
     # stores "ok connery", so no span equals the label (PHX-1140). With spans of
-    # six, seven are still missed: five names longer than six words, that one,
-    # and "To Mary – with Love", whose dash the index stores as a double space.
+    # six in any script (the wide anchors), seven are still missed: five names
+    # longer than six words, that one, and "To Mary – with Love", whose dash
+    # the index stores as a double space.
     # `unicode_tokens` reads letters of any script and `max_span` longer names;
     # both default to the measured path.
     pattern = r"[^\W\d_][\w'-]*" if unicode_tokens else r"[A-Za-z][A-Za-z'-]*"

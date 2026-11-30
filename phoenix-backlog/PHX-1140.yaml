@@ -106,15 +106,23 @@ resolution: >
   misses it on 2 w1 holds. (0) met: n8 75.8% against n1 68.7% on the naming
   pool (65 / 31, p = 0.0007). (1) met: w1 76.4% against n8 75.8% there
   (40 / 37, p = 0.82). (2) met: w8 77.5% against w1 76.4% there (39 / 34,
-  net +5, p = 0.64; the test detects a net of about 18). (3) met: over all
-  1,000 w1 52.9% against n8 50.1% (90 / 62, p = 0.03). (4) met: w1 52.9%
+  net +5, p = 0.64; at 73 discordant the test needs a net of 19, and the 95%
+  interval for the net reaches about +22, so no gain of that size was seen;
+  three of the +5 are the seven names). (3) met: over all
+  1,000 w1 is not behind n8, and in this sitting ahead, 52.9% against 50.1%
+  (90 / 62, p = 0.03), which the earlier pairings of the same prompts did not
+  reach (84 / 71, 82 / 64). (4) met: w1 52.9%
   against n1 48.3% (71 / 25, p = 3e-6). By the consequence for (1) and (2)
   not contradicted, a seeding by question form is set aside; it rests on the
   wide anchors and reopens if PHX-1144 does not make them the default. The
-  seven names no anchor reads are PHX-1145. Identical prompts re-asked differ
-  on 21-24 questions for n1, 44 for n8 and 28-35 for w1. Read after the fact:
-  eight seeds cost the other pool in answers too (n8 against n1 29 / 45,
-  w8 against w1 24 / 52, p = 0.002). The trace also corrected two counts of
+  seven names no anchor reads are PHX-1145. Identical prompts re-asked differ in
+  exact match on 19-24 questions for n1, 44 for n8 and 28-35 for w1. Read
+  after the fact: eight seeds cost the other pool in material with either
+  anchors, and in answers significantly only with the wide ones (w8 against
+  w1 24 / 52, p = 0.002; n8 against n1 29 / 45, p = 0.08). The trace's
+  54 / 3 / 1 above counted the earliest-seated carrier; by MMR order the
+  runner-up carries the gold on 56 of the 58 (the named entity's own node on
+  45, a neighbour naming it on 11). The trace also corrected two counts of
   PHX-1142 (48 names longer than three words, not 38; 11 with letters outside
   A-Z, not 12; "O.K. Connery" neither) and the retrieve.py comment built on
   them.
