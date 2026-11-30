@@ -94,10 +94,12 @@ resolution: >
   (19 / 16, w6 net lead -3, p = 0.74); HotpotQA 44.7% against 43.9% (15 / 7,
   net -8, p = 0.13). By the consequence for (M2) and (A) met, raw spans of up
   to 14 tokens join the wide anchors as the option PHX-1144 measures. The two
-  HotpotQA losses are a new miss: spans that begin or end inside a name
-  spelled in single letters ("M*A*S*H", "T.I.") fold to fragments (`ma`,
-  `as`, `sh`) that name unrelated nodes by acronym and, under the cap of
-  eight anchors, displaced "Kentucky Jones" on one question; PHX-1146.
+  HotpotQA losses have two causes. On the M*A*S*H question, spans that
+  begin or end inside the name fold to multi-letter fragments (`ma`, `mas`,
+  `as`) that name unrelated nodes by acronym and, under the cap of eight
+  anchors, displaced "Kentucky Jones"; PHX-1146. On the T.I. question the
+  whole name folds to `ti`, which also names Texas Instruments: an anchor
+  homonym, added without displacing any, outside PHX-1146.
 relates_to:
   - PHX-1140   # where the seven names were traced
   - PHX-1142   # the wide anchors
