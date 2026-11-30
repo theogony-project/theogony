@@ -176,3 +176,40 @@ def test_retrieve_vector_only_when_no_edges(mesh_runtime) -> None:
     assert any("vector-only" in gap for gap in c.gaps)
     assert result.seed_node_ids == []
     assert {node.name for node in c.nodes} <= {"Alpha", "Beta"}
+
+
+def test_the_propagator_is_kept_for_the_cached_csr_and_rebuilt_after_a_write(mesh_runtime) -> None:
+    """PHX-1137: one propagator per CSR, so its adjacencies and their transposes
+    survive across queries; a write hands out a new CSR and gets a new one."""
+    from theogony.mesh.retrieval.retrieve import _cached_propagator
+
+    _build_solar_system(mesh_runtime)
+    csr = mesh_runtime.rebuild_csr()
+    first = _cached_propagator(mesh_runtime, csr)
+    assert _cached_propagator(mesh_runtime, mesh_runtime.rebuild_csr()) is first
+    fresh = mesh_runtime.rebuild_csr(force=True)
+    assert fresh is not csr and _cached_propagator(mesh_runtime, fresh) is not first
+
+
+def test_name_anchors_can_read_long_names_and_any_script(mesh_runtime) -> None:
+    """PHX-1142: the defaults read ASCII words and spans of up to three; the
+    options read longer names and letters of any script, and leave the
+    default path as it was."""
+    from theogony.mesh.retrieval.retrieve import _name_anchor_seeds
+
+    now = datetime.now(UTC)
+    pirates = _node("Pirates of the Sky — a film", [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    holm = _node("Holm Jølsen — a politician", [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    pirates.tags = ["Pirates of the Sky"]
+    holm.tags = ["Holm Jølsen"]
+    mesh_runtime.nodes.append_consolidated_many([pirates, holm])
+    mesh_runtime.edges.append_edges(
+        [Edge(source_id=pirates.id, target_id=holm.id, weight=1.0, born_at=now, last_fired_at=now)]
+    )
+    csr = mesh_runtime.rebuild_csr(force=True)
+    question = "Who was born later, Holm Jølsen or the star of Pirates Of The Sky?"
+    default = _name_anchor_seeds(mesh_runtime, question, csr)
+    wide = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6, unicode_tokens=True)
+    p, h = csr.id_to_index[str(pirates.id)], csr.id_to_index[str(holm.id)]
+    assert p not in default and h not in default
+    assert p in wide and h in wide

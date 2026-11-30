@@ -46,6 +46,7 @@ decision — and the German originals remain in the git history.
 | [`answer_quality.md`](answer_quality.md) | PHX-1087 | First answer measurement, on the founding corpus: all arms within four points, and one sentence of prompt ("reply UNKNOWN") worth 21. Its control group was later shown to be mis-scored (PHX-1098). |
 | [`hipporag_answers.md`](hipporag_answers.md) | PHX-1089 | Retrieval is worth +11 to +23 exact match over the model's prior on three datasets; Spreading Activation ties kNN at the default and beats it by +5.0 on 2WikiMultihopQA at narrow hybrid seeding. |
 | [`qa_benchmark.md`](qa_benchmark.md) | PHX-1056 and earlier | Spreading Activation against kNN and BM25 on passage recall: +0.102 recall@5 on held-out 2WikiMultihopQA. An earlier exact parity was a seeding artefact of the harness. |
+| [`name_anchor_spans.md`](name_anchor_spans.md) | PHX-1142 | Name anchors over spans of up to six words in any script: on 2Wiki the material holds the gold on 666 questions against 610 (56 / 0) and the answers gain 52.0% against 48.2% (64 / 26), on the questions that name their answer; on HotpotQA the change reaches 7 and 25 questions, undecided. No question lost the gold. An option until PHX-1143 confirms it. |
 
 Every figure above is the project's own, measured on the corpus and model named
 in its etappe, and several were later qualified by another row of this table.
