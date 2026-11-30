@@ -55,6 +55,10 @@ undecided (21 / 26, on 47 discordant pairs against a floor of fifty), and so
 did the named-answer questions (10 / 23, on 33).*
 
 **Status:** 2026-11-11, read from runs on record; no model was called.
+**Since:** 2026-11-29, PHX-1125: the change log puts an upgrade of the model behind
+`deepseek-chat` on 2026-10-17, between this etappe's September and October
+sittings; comparisons across them are of one name
+([`model_behind_the_name.md`](model_behind_the_name.md)).
 **Instrument:** `scripts/mesh_qa_by_type.py` over run files of
 `scripts/mesh_qa_constellation.py` under `data/run_reports/qa_constellation/` —
 `2wiki_1000.json` and `2wiki_1000_repeat.json` (2026-09-16, PHX-1110),

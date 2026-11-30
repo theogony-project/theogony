@@ -54,6 +54,7 @@ from theogony.mesh.eval.qa_answers import (
     answered_by,
     best_over_golds,
     build_context,
+    served_by,
 )
 from theogony.mesh.eval.qa_retrieval import QAPassage, QAQuestion
 from theogony.mesh.ingestion.replay import (
@@ -730,21 +731,22 @@ def matched_passage_k(curve: Sequence[Mapping[str, float]], target_mean_chars: f
 
 async def _ask(
     llm: Any, system: str, prompt: str, semaphore: asyncio.Semaphore, max_output_tokens: int
-) -> tuple[str, str | None]:
+) -> tuple[str, str | None, str | None]:
     async with semaphore:
         for attempt in range(3):
             try:
                 raw = await llm.complete(
                     prompt, system=system, max_output_tokens=max_output_tokens, temperature=0.0
                 )
-                return (getattr(raw, "text", None) or str(raw)).strip(), answered_by(raw, llm)
+                text = (getattr(raw, "text", None) or str(raw)).strip()
+                return text, answered_by(raw, llm), served_by(raw)
             except RunMustStop:
                 raise  # the run cannot pay for the next call: no answer, no retry (PHX-1124)
             except Exception:  # noqa: BLE001 - a transient provider error is not a result
                 if attempt == 2:
-                    return "", None
+                    return "", None, None
                 await asyncio.sleep(2.0 * (attempt + 1))
-        return "", None
+        return "", None, None
 
 
 async def answer_qa_set(
@@ -793,8 +795,8 @@ async def answer_qa_set(
     answers = await asyncio.gather(
         *(_ask(llm, j.system, j.prompt, semaphore, max_output_tokens) for j in jobs)
     )
-    for job, (answer, model) in zip(jobs, answers, strict=True):
-        job.result.answer, job.result.model = answer, model
+    for job, (answer, model, served) in zip(jobs, answers, strict=True):
+        job.result.answer, job.result.model, job.result.served_model = answer, model, served
         job.result.em, job.result.f1 = best_over_golds(answer, job.golds)
     return [j.result for j in jobs]
 
@@ -1096,6 +1098,7 @@ def results_from_run(
             gold_in_context=a["gold_in_context"],
             attached_passages=a.get("attached_passages"),
             model=a.get("model"),
+            served_model=a.get("served_model"),
             material_chars=a.get("material_chars"),
             entities_shown=a.get("entities_shown"),
             question_type=a.get("question_type") or types.get(str(a["qid"])),

@@ -70,7 +70,11 @@ import numpy as np
 from theogony.agents.factory import build_named_llm
 from theogony.agents.spend import run_paid
 from theogony.config.settings import Settings
-from theogony.mesh.eval.qa_answers import models_that_answered, summarise_qa_answers
+from theogony.mesh.eval.qa_answers import (
+    models_that_answered,
+    models_that_served,
+    summarise_qa_answers,
+)
 from theogony.mesh.eval.qa_datasets import POOLED_TYPES, load_dataset
 from theogony.mesh.eval.qa_mesh import (
     ALL_ARMS,
@@ -414,7 +418,8 @@ def main() -> None:
     summary = summarise_qa_answers(results)
     answered = models_that_answered(results)
     named = settings.llm.model_id
-    print(f"answered by: {answered}")
+    served = models_that_served(results)
+    print(f"answered by: {answered}  served by (as the responses name it): {served}")
     if any(model not in (named, "none") for model in answered):
         print(f"WARNING: answers from a model other than {named!r}: {answered}")
     if answered.get("none"):
@@ -511,6 +516,8 @@ def main() -> None:
                     "seed": args.seed,
                     # who actually answered, per model (PHX-1123)
                     "answered_by": answered,
+                    # what each response says served it, behind the name (PHX-1125)
+                    "served_by_answer": served,
                     # what it cost, and the model the provider says served the name (PHX-1124)
                     "spent_usd": round(llm.spent_usd, 4),
                     "spend_limit_usd": llm.limit_usd,
@@ -534,6 +541,7 @@ def main() -> None:
                             "gold_in_context": r.gold_in_context,
                             "attached_passages": r.attached_passages,
                             "model": r.model,
+                            "served_model": r.served_model,
                             "material_chars": r.material_chars,
                             "entities_shown": r.entities_shown,
                         }

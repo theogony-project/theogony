@@ -936,15 +936,17 @@ class _AnsweredBy:
 
     model_id = "deepseek-chat|fallback:claude-sonnet-4-6"
 
-    def __init__(self, model: str, *, fail: bool = False) -> None:
-        self.model, self.fail = model, fail
+    def __init__(self, model: str, *, fail: bool = False, served: str = "") -> None:
+        self.model, self.fail, self.served = model, fail, served
 
     async def complete(self, prompt: str, **_: object):  # type: ignore[no-untyped-def]
         from theogony.agents.llm import LLMResult
 
         if self.fail:
             raise RuntimeError("402 Insufficient Balance")
-        return LLMResult(text="George V of Hanover", model_id=self.model)
+        return LLMResult(
+            text="George V of Hanover", model_id=self.model, served_model_id=self.served
+        )
 
 
 def _one_question() -> list[QAQuestion]:
@@ -985,8 +987,16 @@ def test_each_answer_records_the_model_that_gave_it(tmp_path, monkeypatch) -> No
     assert all(r.answer == "" and r.model is None for r in failed)
     assert models_that_answered(failed) == {"none": 2}
 
+    # PHX-1125: the name asked for and the model the response names, both kept
+    from theogony.mesh.eval.qa_answers import models_that_served
 
-def _run_file(path, *, answered_by):  # type: ignore[no-untyped-def]
+    served = run(_AnsweredBy("deepseek-chat", served="deepseek-flash"))
+    assert {(r.model, r.served_model) for r in served} == {("deepseek-chat", "deepseek-flash")}
+    assert models_that_served(served) == {"deepseek-flash": 2}
+    assert models_that_served(failed) == {"none": 2}
+
+
+def _run_file(path, *, answered_by, served_by=None):  # type: ignore[no-untyped-def]
     run = {
         "model": "deepseek/deepseek-chat",
         "mesh": "m",
@@ -1003,6 +1013,8 @@ def _run_file(path, *, answered_by):  # type: ignore[no-untyped-def]
              "em": 1.0, "f1": 1.0, "gold_in_context": True, "attached_passages": None}
         ],
     }  # fmt: skip
+    if served_by is not None:
+        run["served_by_answer"] = served_by
     path.write_text(json.dumps(run), encoding="utf-8")
     return path
 
@@ -1032,3 +1044,31 @@ def test_the_pairing_refuses_a_run_another_model_answered(tmp_path, monkeypatch,
     monkeypatch.setattr(sys, "argv", ["pair", "--a", str(clean), "--b", str(failed)])
     pairing.main()
     assert "4 calls of B failed" in capsys.readouterr().err
+
+
+def test_the_pairing_refuses_runs_served_by_different_models(tmp_path, monkeypatch) -> None:
+    """PHX-1125: two runs under one name, served by different models, are not a
+    pairing of one model."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[3] / "scripts" / "mesh_qa_pair_runs.py"
+    spec = importlib.util.spec_from_file_location("mesh_qa_pair_runs", script)
+    assert spec is not None and spec.loader is not None
+    pairing = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pairing)
+    flash = _run_file(
+        tmp_path / "a.json", answered_by={"deepseek-chat": 1}, served_by={"deepseek-flash": 1}
+    )
+    other = _run_file(
+        tmp_path / "b.json", answered_by={"deepseek-chat": 1}, served_by={"deepseek-v4-flash": 1}
+    )
+    same = _run_file(
+        tmp_path / "c.json", answered_by={"deepseek-chat": 1}, served_by={"deepseek-flash": 1}
+    )
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(flash), "--b", str(other)])
+    with pytest.raises(SystemExit, match="not one model behind the name"):
+        pairing.main()
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(flash), "--b", str(same)])
+    pairing.main()
