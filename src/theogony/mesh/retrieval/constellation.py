@@ -83,6 +83,22 @@ _ANCHOR_HEADROOM = 16
 _PROVENANCE_ANCHORS = 3
 
 
+def top_activations(
+    activation: torch.Tensor, k: int, *, stable_ties: bool = False
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """The ``k`` highest activations and their CSR indices, highest first.
+
+    With ``stable_ties`` a full stable sort, not `torch.topk`: equal
+    activations keep CSR order, so the order cannot depend on ``k`` (PHX-1141).
+    One sort per query over the mesh's nodes.
+    """
+    if stable_ties:
+        values, indices = torch.sort(activation, descending=True, stable=True)
+        return values[:k], indices[:k]
+    values, indices = torch.topk(activation, k)
+    return values, indices
+
+
 def assemble_constellation(
     runtime: MeshRuntime,
     activation: torch.Tensor,
@@ -94,6 +110,7 @@ def assemble_constellation(
     query: str | None = None,
     frame_routed: bool = False,
     max_edges: int = 200,
+    stable_ties: bool = False,
 ) -> Constellation:
     """Turn an activation vector into a structured Constellation.
 
@@ -103,6 +120,11 @@ def assemble_constellation(
     arrived as a set and left in hash order, which made every consumer that
     read the list front to back — the source-paragraph arm of the answer
     benchmark first of all — spend its budget on whichever seed hashed first.
+    ``stable_ties`` orders nodes of equal activation by their CSR position, so
+    a shallower Constellation is always a prefix of a deeper one. Without it
+    `torch.topk` returns ties in an order that depends on ``top_k``: the first
+    50 entities of a 200-deep Constellation were not always the 50 of a
+    50-deep one, and ties are the norm, not the exception (PHX-1141).
     """
     seed_order = list(seed_indices or ())
     seed_set = set(seed_order)
@@ -138,7 +160,7 @@ def assemble_constellation(
     # on a different scale entirely. The budget is doing the stopping, and doing it
     # on the right scale (PHX-1095).
     k = min(top_k + _ANCHOR_HEADROOM, n)
-    top_vals, top_idx = torch.topk(activation, k)
+    top_vals, top_idx = top_activations(activation, k, stable_ties=stable_ties)
     prelim = [
         (int(i), float(v))
         for i, v in zip(top_idx.tolist(), top_vals.tolist(), strict=True)

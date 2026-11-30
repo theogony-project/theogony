@@ -373,6 +373,7 @@ def retrieve(
     name_anchors: bool = True,
     name_anchor_max_span: int = 3,
     name_anchor_unicode: bool = False,
+    stable_ties: bool = False,
     query: str | None = None,
     csr: EdgeCSR | None = None,
     propagator: Propagator | None = None,
@@ -524,6 +525,7 @@ def retrieve(
         operator=operator,
         query=query,
         frame_routed=frame_routed,
+        stable_ties=stable_ties,
     )
     timings["assemble_ms"] = (time.perf_counter() - t3) * 1000.0
 
