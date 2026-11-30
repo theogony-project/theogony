@@ -36,6 +36,10 @@
 
 **Status:** 2026-11-28. Build from 14:47 to 20:07 UTC, identity checks by
 20:14, the two answer runs from 20:14 to 21:12. PHX-1133 done.
+**Since:** 2026-11-29, PHX-1134 held the material to equal length. The gain
+holds, smaller: 47.8% against 45.4% for the build without accrual given as
+much text in more entities (67 / 43, p = 0.03); the length bought 1.8 to 2.2 of that
+sitting's 4.2 points, depending on which build or length is held fixed ([`accrual_equal_length.md`](accrual_equal_length.md)).
 **Instrument:** `scripts/mesh_qa_mesh_ingest.py --accrue-descriptions
 --keep-identity-vector` (PHX-1121's named-kept build) from a snapshot of
 `ddee0d3`, a reader that differs from the one that built `data/mesh-hotpotqa`
@@ -179,7 +183,8 @@ and not told apart from chance; here the rise is clear.
   average without accrual and 9,565 with it (+76%), the sources arm's 8,794
   and 12,911 (+47%); five passages read 2,742 on both. The ceiling moved with
   the length, and the gain where both materials hold the answer (33 / 12) is
-  the part a longer text could also explain; the two are not separated here.
+  the part a longer text could also explain; the two are not separated here (PHX-1134 has since
+  separated them: [`accrual_equal_length.md`](accrual_equal_length.md)).
   On the accrual build the typed Constellation reads 3.5 times what five
   passages read and still answers less (48.2% against 54.6%).
 - **Five passages still lead.** On the accrual build the passages arm answers

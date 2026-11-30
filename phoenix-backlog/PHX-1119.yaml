@@ -30,6 +30,11 @@ description: >
   Constellation goes from 44.0% to 48.2% (68 / 26, p = 2e-5)
   (docs/etappes/accrual_hotpotqa.md). The arm with both guards (named-kept)
   has passed on both corpora; what is left is this ticket's own change.
+  2026-11-29: PHX-1134 -- at equal material length the accrual build still
+  leads on HotpotQA, 47.8% against 45.4% for the build without accrual given
+  as much text in more entities (67 / 43, p = 0.03); in that sitting the length
+  bought 1.8 to 2.2 of the 4.2 points, depending on which build or length is
+  held fixed (docs/etappes/accrual_equal_length.md).
 acceptance: >
   After PHX-1121 and PHX-1133 (both done 2026-11-28; the arm with both guards
   passed on both corpora): MeshParagraphReader, replay_text and
@@ -45,6 +50,7 @@ acceptance: >
   closes on a null, accrual stays off and this ticket closes as not done, with
   the reason.
 relates_to:
+  - PHX-1134   # the gain at equal length
   - PHX-1118   # the measurement this acts on
   - PHX-1120   # the audit that found the moves net worse
   - PHX-1121   # the guards this carries forward
@@ -54,6 +60,7 @@ linked_docs:
   - docs/etappes/description_accrual.md
   - docs/etappes/accrual_guards.md
   - docs/etappes/accrual_hotpotqa.md
+  - docs/etappes/accrual_equal_length.md
 linked_scripts:
   - src/theogony/mesh/ingestion/kadmos_v2.py
   - scripts/fresh_clone_probe.sh
