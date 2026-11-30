@@ -8,22 +8,23 @@
 >
 > *Method.*
 > - An option, `stable_ties`, that orders the activations exactly as a full
->   stable sort would, in linear time.
+>   stable sort would. It sorts only the nodes at or above the k-th value.
 > - One sitting per mesh, on 2Wiki and HotpotQA: the typed Constellation
 >   at the defaults, once in `topk`'s order and once in the stable order.
 > - First the material with no model call, then the answers.
-> - Two expectations, with a margin of 1.5 points, committed before any
->   count.
+> - Two expectations, with a margin of 1.5 points, committed before the
+>   material count and before any answer.
 >
 > *Result.*
 > - **Prompts and material.** The stable order changes 960 of the 1,000
 >   2Wiki prompts and 935 of the HotpotQA ones. It changes whether the
 >   material holds the gold on 3 and 1 questions.
-> - **Answers.** It changes almost none: 22 / 23 on 2Wiki (47.9% against
->   48.0%) and 10 / 11 on HotpotQA (44.0% against 44.1%).
-> - **Verdicts.** Both expectations are undecided. Fewer than fifty
->   questions are discordant, and re-asking identical prompts alone gives
->   20 to 33 and 15 to 17.
+> - **Answers.** The changes cancel: 22 / 23 on 2Wiki (47.9% against
+>   48.0%) and 10 / 11 on HotpotQA (44.0% against 44.1%), net one question
+>   each. More answers move than re-asking moves (45 and 21 against 20–33 and
+>   15–17), but they move both ways.
+> - **Verdicts.** Both expectations are undecided: fewer than fifty
+>   questions are discordant.
 >
 > *Decision.* By the consequence written first, the stable order stays an
 > option: `retrieve(stable_ties=True)`, or `--stable-ties` in the answer
@@ -62,8 +63,11 @@ The scripts live in the gitignored `data/run_reports/phx1141/`:
 2. Every node at or above that value becomes a candidate.
 3. Only the candidates are sorted, stably.
 
-The output is the same as a full stable sort's, which a test checks on
-random tied inputs. A tie that straddles the k-th place keeps the lower CSR
+For activations without NaN the output is the same as a full stable sort's,
+which a test checks on random tied inputs. The cost is `topk` plus a sort of
+the candidates. That becomes a full sort only when the tie at the k-th place
+spans the mesh, for example when fewer than `top_k` + 16 nodes are active and
+the k-th value is zero. A tie that straddles the k-th place keeps the lower CSR
 positions. On these meshes CSR position is creation order: node ids are
 ULIDs and the CSR sorts them, and none of the 42,025 2Wiki or 72,703 HotpotQA
 nodes share a millisecond. So among tied nodes the older one ranks first.
@@ -82,21 +86,26 @@ wide anchors measured the narrow ones (found by PHX-1140's review).
 
 No model call; described, not tested.
 
-| mesh | nodes | prompts unchanged | holds, topk / stable | only stable / only topk | assembly median, topk / stable |
-|---|---:|---:|---:|---:|---:|
-| 2Wiki | 42,025 | 40 | 610 / 613 | 3 / 0 | 47.0 / 33.2 ms |
-| HotpotQA | 72,703 | 65 | 500 / 499 | 0 / 1 | 34.5 / 30.5 ms |
+| mesh | nodes | prompts unchanged | holds, topk / stable | only stable / only topk |
+|---|---:|---:|---:|---:|
+| 2Wiki | 42,025 | 40 | 610 / 613 | 3 / 0 |
+| HotpotQA | 72,703 | 65 | 500 / 499 | 0 / 1 |
 
-The assembly was timed on 100 questions per order, `topk` first, so the
-lower stable times may partly be a warm cache. The claim is only that the
-stable order is not slower.
+The order's own cost was not isolated. The script timed the assembly on 100
+questions per order, with medians of 47.0 / 33.2 ms on 2Wiki and 34.5 /
+30.5 ms on HotpotQA. But both meshes were counted at the same time, and
+HotpotQA's stable timing ran after 2Wiki had finished. The stable path does
+strictly more work than `topk`'s: one `nonzero` and a sort of the
+candidates. The gap is the sitting's, not the order's.
 
 ## The answers
 
 What was known when the expectations were written:
 - The `topk`-order prompts are those of PHX-1139's and PHX-1142's one-seed
-  runs. This sitting confirmed it: the lengths equal PHX-1139's on all 1,000
-  questions of each mesh.
+  runs. This sitting confirmed it for PHX-1139: the lengths are equal on all
+  1,000 questions of each mesh. PHX-1142 and PHX-1143 recorded no lengths,
+  and their prompts are in `topk` order by construction: the same code path
+  and settings.
 - Re-asking identical prompts had changed the exact match of 20 to 23
   questions on 2Wiki and 15 to 17 on HotpotQA. In this sitting the `topk` run
   differs from the earlier ones on 24 to 33 and 16 to 17.
@@ -109,8 +118,15 @@ What was known when the expectations were written:
 Both are undecided by the rule as written. Neither order is ahead, and the
 nets are one question each, inside the margin. But the rule asks for at least
 fifty discordant questions before it calls "not worse" met, and the change
-does not produce them. The answer texts differ on 104 and 106 questions;
-exact match moves on 45 and 21. That is little more than re-asking alone.
+does not produce them.
+
+The change does move answers. On 2Wiki the stable run differs from each of
+the four `topk`-order runs on 43 to 47 questions in exact match, about twice
+what re-asking alone gives (20 to 33). On HotpotQA it is 21 to 30 against 15
+to 17. The answer texts, ignoring case, differ on 104 and 106 questions (114
+and 114 as raw strings), against 61–75 and 64–71 under re-asking. Those moves
+split evenly, so the order is answer-neutral in net, not question by
+question.
 
 Read after the fact, by pool:
 
@@ -133,24 +149,24 @@ None of these is significant. None was an expectation.
 - **PHX-1141 is done.** Ties can break on a stable key, and the change is
   measured in answers.
 - **What would decide a switch.** On this evidence the order of ties is
-  answer-neutral to within re-asking noise, which is why the
-  fifty-discordant rule cannot decide it. PHX-1143 met the same limit and
-  answered it with a bound on losses. A switch would need such a bound, or
-  a human decision that a depth-independent order is worth an instrument
-  change.
+  answer-neutral in net, but its moves are too few to meet the
+  fifty-discordant rule. PHX-1142 met the same limit, and PHX-1143 answered
+  it with a bound on losses. A switch would need such a bound, or a human
+  decision that a depth-independent order is worth an instrument change.
 - **What a switch would rebase.** These already ran in `topk` order:
   - PHX-1140, answered on 2026-11-30;
   - PHX-1144's comparisons, with PHX-1142 and PHX-1143;
-  - every figure of the record.
+  - every Constellation figure of the record. The prior and the passage arms
+    do not depend on the order.
 - **The harness fix stands either way.** `--sizes-only` passes and records
   the same retrieval options as the answer path.
 
 ## Limits
 
 - **One sitting per mesh, one answering model.**
-- **The defaults only.** At `k_seeds=8` or with the wide anchors, more
-  entities tie at the cut and the change may reach more questions. It was
-  not measured there.
+- **The defaults only.** At `k_seeds=8` or with the wide anchors more
+  entities may tie at the cut, and the change may reach more questions.
+  Neither was measured.
 - **The stable key is creation order** on these meshes. A hash of the node
   id, also independent of depth, was not tried. Nothing here calls for it.
 

@@ -89,11 +89,12 @@ def top_activations(
     """The ``k`` highest activations and their CSR indices, highest first.
 
     With ``stable_ties`` equal activations keep CSR order, so the order cannot
-    depend on ``k`` (PHX-1141). Exact for activations without NaN, and linear:
-    `torch.topk` finds the k-th value, every node at or above it is a
-    candidate, and only the candidates are sorted, stably. A tie that straddles
-    the k-th place therefore keeps the lower CSR positions, where `topk` picks
-    among them in an order of its own.
+    depend on ``k`` (PHX-1141). Exact for activations without NaN: `torch.topk`
+    finds the k-th value, every node at or above it is a candidate, and only
+    the candidates are sorted, stably, which is a full sort only when the tie
+    at the k-th place spans the mesh. A tie that straddles the k-th place keeps
+    the lower CSR positions, where `topk` picks among them in an order of its
+    own.
     """
     values, indices = torch.topk(activation, k)
     if not stable_ties or k == 0:

@@ -87,14 +87,15 @@ resolution: >
   0 / 1, and the answers hardly at all. (1) undecided: on 2Wiki 47.9% against
   48.0% (22 / 23, 45 discordant, topk net lead +1). (2) undecided: on HotpotQA
   44.0% against 44.1% (10 / 11, 21 discordant, net +1). Re-asking identical
-  prompts changes 20-33 and 15-17 exact matches, so the discordance is little
-  more than that; the fifty-discordant rule cannot decide an answer-neutral
-  change, as PHX-1142 found for a sparse one. By the consequence for
+  prompts changes 20-33 and 15-17 exact matches; the stable order moves more
+  (43-47 and 21-30 against each topk-order run) but in both directions, so it
+  is answer-neutral in net, and the fifty-discordant rule cannot decide it,
+  as PHX-1142 found for a sparse change. By the consequence for
   undecided, the stable order stays an option (stable_ties=True,
   --stable-ties). A switch would need a bound on losses (PHX-1143's form) or
   a human decision that a depth-independent order is worth an instrument
-  change; it would rebase PHX-1140, PHX-1144's comparisons and every figure
-  of the record, all in topk order. --sizes-only now passes the same
+  change; it would rebase PHX-1140, PHX-1144's comparisons and every
+  Constellation figure of the record, all in topk order. --sizes-only now passes the same
   retrieval options as the answer path.
 relates_to:
   - PHX-1134   # where the reordering was found (the matched arm extends from a deeper Constellation)
