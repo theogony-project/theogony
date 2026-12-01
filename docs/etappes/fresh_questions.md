@@ -379,10 +379,15 @@ about 1.31 USD would have been left against the second pass's 1.56.
   this default.
 - **PHX-1146 stays open.** It is the fragment anchors r14 forms inside names
   spelled in single letters. None appeared on HotpotQA, where all 300
-  questions were scanned. On 2Wiki the spans that start inside a word are
-  ordinals such as "1St Baronet", which n and w6 form as well. Also on 2Wiki,
-  "A.-M. Julien" folds to `am`, a whole-initials acronym like PHX-1145's
-  T.I.; the gold did not move on that question.
+  questions were scanned. On 2Wiki, where only an index rebuilt from the
+  readings was at hand:
+  - r14 forms `so` and `os` inside "S.O.S.", fragments of PHX-1146's kind.
+    They name no node there, and that question's material is the same in all
+    three settings.
+  - "A.-M. Julien" folds to `am`, a whole-initials acronym like PHX-1145's
+    T.I.; the gold did not move on that question.
+  - The other spans that start inside a word are ordinals such as "1St
+    Baronet", which n and w6 form as well.
 
 ## Limits
 

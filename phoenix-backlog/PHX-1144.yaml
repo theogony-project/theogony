@@ -126,7 +126,9 @@ resolution: >
   +38 and +45 net answers). r14's one 2Wiki loss is a span n and w6 form
   across "(1918" into the genre tag `adventure film`, which r14 does not;
   r14's one HotpotQA gain keeps the year in "Spring 1945 offensive in Italy".
-  No PHX-1146 fragment appeared. The registration's join claim ("all 6,119")
+  No PHX-1146 fragment moved the gold: none formed on HotpotQA, and on 2Wiki
+  r14 forms `so` and `os` inside "S.O.S.", which name no node in an index
+  rebuilt from the readings, on a question whose material is unchanged. The registration's join claim ("all 6,119")
   holds on HippoRAG_v2's own files; on the 2Wiki release the join reproduces
   98.1% of 9,999 paragraphs, above the 95% threshold.
 relates_to:
