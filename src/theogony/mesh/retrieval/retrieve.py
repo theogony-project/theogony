@@ -35,7 +35,14 @@ from theogony.mesh.retrieval.constellation import (
     ConstellationNode,
     assemble_constellation,
 )
-from theogony.mesh.retrieval.defaults import DEFAULT_K_SEEDS, DEFAULT_STABLE_TIES, DEFAULT_TOP_K
+from theogony.mesh.retrieval.defaults import (
+    DEFAULT_K_SEEDS,
+    DEFAULT_NAME_ANCHOR_MAX_SPAN,
+    DEFAULT_NAME_ANCHOR_RAW_SPANS,
+    DEFAULT_NAME_ANCHOR_UNICODE,
+    DEFAULT_STABLE_TIES,
+    DEFAULT_TOP_K,
+)
 from theogony.mesh.retrieval.diversified import SeedCandidate, select_seeds
 from theogony.mesh.retrieval.frame_routing import build_frame_routed_csr
 from theogony.mesh.retrieval.propagation import Propagator, in_degree
@@ -234,9 +241,9 @@ def _name_anchor_seeds(
     csr: EdgeCSR,
     *,
     max_anchors: int = _MAX_NAME_ANCHORS,
-    max_span: int = 3,
-    unicode_tokens: bool = False,
-    raw_spans: bool = False,
+    max_span: int = DEFAULT_NAME_ANCHOR_MAX_SPAN,
+    unicode_tokens: bool = DEFAULT_NAME_ANCHOR_UNICODE,
+    raw_spans: bool = DEFAULT_NAME_ANCHOR_RAW_SPANS,
 ) -> dict[int, float]:
     """Seeds for entities the query names outright.
 
@@ -263,8 +270,8 @@ def _name_anchor_seeds(
     spans and seven at worst. The indices arrived after that sentence was
     written. Cost is no longer the argument; ambiguity is.)
     """
-    # PHX-1142: the defaults read ASCII words and spans of at most three, which
-    # cannot name "Pirates of the Sky" or "Holm Jølsen"; on the 2Wiki questions
+    # PHX-1142: the narrow anchors read ASCII words and spans of at most three,
+    # which cannot name "Pirates of the Sky" or "Holm Jølsen"; on the 2Wiki questions
     # that name their answer, 57 of the 58 the one-seed material missed were
     # such names, left unanchored, and the 58th, "O.K. Connery", is a third
     # kind: the tokenizer splits it at the periods while the label index
@@ -272,8 +279,7 @@ def _name_anchor_seeds(
     # six in any script (the wide anchors), seven are still missed: five names
     # longer than six words, that one, and "To Mary – with Love", whose dash
     # the index stores as a double space.
-    # `unicode_tokens` reads letters of any script and `max_span` longer names;
-    # both default to the measured path.
+    # `unicode_tokens` reads letters of any script and `max_span` longer names.
     #
     # `raw_spans` (PHX-1145) looks a span up as the question wrote it, from its
     # first token's start to its last token's end, with runs of whitespace made
@@ -282,7 +288,11 @@ def _name_anchor_seeds(
     # ask `o k connery`, and a spaced dash leaves the same double space in both.
     # It also keeps what the tokens skip between them, digits above all: "The
     # 2000 ICC KnockOut Trophy" is asked as written, not as `the icc knockout
-    # trophy`. The default joins the tokens.
+    # trophy`.
+    #
+    # All three are on by default since PHX-1144's sitting on unseen questions
+    # (PHX-1147; the measurement is in `defaults.py`). The narrow anchors are
+    # `max_span=3, unicode_tokens=False, raw_spans=False`.
     pattern = r"[^\W\d_][\w'-]*" if unicode_tokens else r"[A-Za-z][A-Za-z'-]*"
     found = list(re.finditer(pattern, query or ""))
     tokens = [m.group(0) for m in found]
@@ -318,7 +328,10 @@ def _name_anchor_seeds(
     # anchors to three, because Zeus legitimately answers to six nodes.
     #
     # Costs one label read per span instead of stopping early: 1.61 ms each,
-    # median four spans per gold question and seven at worst, so ~6-11 ms.
+    # median four spans per gold question and seven at worst, so ~6-11 ms. (Those
+    # are the narrow anchors' counts. Under the wide default of PHX-1147 the gold
+    # questions have a median of eight spans and 25 at worst, and the benchmark
+    # questions up to 158; since PHX-1138 all of a question's spans are one read.)
     #
     # One read of the label index for every span and one hydration, instead of
     # both per span: 132 reads for eleven questions took 1.74 s, 158 ms a
@@ -392,9 +405,9 @@ def retrieve(
     frame_threshold: float = 0.0,
     vector_column: str = "semantic_vector",
     name_anchors: bool = True,
-    name_anchor_max_span: int = 3,
-    name_anchor_unicode: bool = False,
-    name_anchor_raw_spans: bool = False,
+    name_anchor_max_span: int = DEFAULT_NAME_ANCHOR_MAX_SPAN,
+    name_anchor_unicode: bool = DEFAULT_NAME_ANCHOR_UNICODE,
+    name_anchor_raw_spans: bool = DEFAULT_NAME_ANCHOR_RAW_SPANS,
     stable_ties: bool = DEFAULT_STABLE_TIES,
     query: str | None = None,
     csr: EdgeCSR | None = None,

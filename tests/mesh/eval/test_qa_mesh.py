@@ -1072,3 +1072,42 @@ def test_the_pairing_refuses_runs_served_by_different_models(tmp_path, monkeypat
         pairing.main()
     monkeypatch.setattr(sys, "argv", ["pair", "--a", str(flash), "--b", str(same)])
     pairing.main()
+
+
+def test_the_pairing_refuses_runs_retrieved_with_different_name_anchors(
+    tmp_path, monkeypatch
+) -> None:
+    """PHX-1147: an unset anchor flag meant the narrow anchors before 2026-12-01
+    and the wide ones after. A run from each side pairs on every other key; the
+    anchors' effect would be laid on what the pairing was meant to test."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    from theogony.mesh.eval.qa_mesh import recorded_name_anchors
+
+    script = Path(__file__).resolve().parents[3] / "scripts" / "mesh_qa_pair_runs.py"
+    spec = importlib.util.spec_from_file_location("mesh_qa_pair_runs", script)
+    assert spec is not None and spec.loader is not None
+    pairing = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pairing)
+    older = _run_file(tmp_path / "a.json", answered_by={"deepseek-chat": 1})  # no anchor keys
+    narrow = _run_file(tmp_path / "b.json", answered_by={"deepseek-chat": 1})
+    run = json.loads(narrow.read_text(encoding="utf-8"))
+    run.update(name_anchor_span=None, name_anchor_unicode=False, name_anchor_raw_spans=False)
+    narrow.write_text(json.dumps(run), encoding="utf-8")
+    wide = _run_file(tmp_path / "c.json", answered_by={"deepseek-chat": 1})
+    run = json.loads(wide.read_text(encoding="utf-8"))
+    run.update(name_anchor_span=14, name_anchor_unicode=True, name_anchor_raw_spans=True)
+    wide.write_text(json.dumps(run), encoding="utf-8")
+
+    assert recorded_name_anchors({}) == {
+        "name_anchor_span": 3,
+        "name_anchor_unicode": False,
+        "name_anchor_raw_spans": False,
+    }
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(older), "--b", str(narrow)])
+    pairing.main()  # both narrow: an older run names none, a later one records None
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(older), "--b", str(wide)])
+    with pytest.raises(SystemExit, match="name anchors differ"):
+        pairing.main()

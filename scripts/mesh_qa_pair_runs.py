@@ -21,7 +21,13 @@ import sys
 from pathlib import Path
 
 from theogony.mesh.eval.qa_datasets import POOLED_TYPES, question_types
-from theogony.mesh.eval.qa_mesh import paired_by_kind, paired_by_type, paired_qa, results_from_run
+from theogony.mesh.eval.qa_mesh import (
+    paired_by_kind,
+    paired_by_type,
+    paired_qa,
+    recorded_name_anchors,
+    results_from_run,
+)
 
 
 def main() -> None:
@@ -51,6 +57,15 @@ def main() -> None:
         va, vb = a.get(key, defaults.get(key)), b.get(key, defaults.get(key))
         if va != vb:
             sys.exit(f"{key} differs: {va} vs {vb}; the two runs are not one sitting")
+    # PHX-1147 made the wide name anchors the default, so a run with no anchor
+    # flag means the narrow ones before 2026-12-01 and the wide ones after; the
+    # two would pair without a word and lay the anchors' effect on whatever B
+    # was meant to test.
+    anchors_a, anchors_b = recorded_name_anchors(a), recorded_name_anchors(b)
+    if anchors_a != anchors_b:
+        sys.exit(
+            f"the name anchors differ: {anchors_a} vs {anchors_b}; the two runs are not one sitting"
+        )
     # A run that names one model and was answered by another is not a run of
     # the named model (PHX-1123); runs written before 2026-11-08 do not say
     # who answered, and cannot be checked.

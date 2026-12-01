@@ -1,0 +1,65 @@
+id: PHX-1147
+category: substrate-retrieval
+priority: medium
+status: done
+generation_target: MESH — retrieval seeding (name anchors), the shipped default
+title: "The wide name anchors in r14's form as retrieve()'s default"
+filed_by: Claude Code (2026-12-01, from PHX-1144)
+created_at: 2026-12-01
+description: >
+  PHX-1144 (docs/etappes/fresh_questions.md) met all eight of its
+  expectations on 600 unseen 2Wiki and 300 unseen HotpotQA questions, and its
+  consequence, written before the draw, says: the wide anchors become
+  retrieve()'s default, in r14's form when (5) to (8) are met too, in a change
+  of its own that names the date from which the record's figures are at the
+  new anchors (AGENTS.md, llms.txt); the earlier figures stand as measured at
+  the narrow ones. r14 is spans of up to 14 tokens, letters of any script,
+  each span looked up as the question wrote it (PHX-1142, PHX-1145).
+acceptance: >
+  retrieve() and the answer harness default to the three options; the
+  defaults are pinned by a test with the ticket that set them; a run records
+  the anchors it used, and the narrow ones stay reachable; AGENTS.md and
+  llms.txt name the date.
+resolution: >
+  Done 2026-12-01. DEFAULT_NAME_ANCHOR_MAX_SPAN = 14,
+  DEFAULT_NAME_ANCHOR_UNICODE = True and DEFAULT_NAME_ANCHOR_RAW_SPANS = True
+  in theogony.mesh.retrieval.defaults, read by retrieve() and
+  _name_anchor_seeds and pinned in test_retrieval_defaults.
+  scripts/mesh_qa_constellation.py: --name-anchor-unicode and
+  --name-anchor-raw-spans take a --no- form, an unset flag passes nothing and
+  so means the library's default; a run, its header and a lengths file record
+  the anchors used (before, an unset flag recorded None or False, which was the
+  narrow path), and a lengths file from other anchors is refused.
+  scripts/mesh_qa_pair_runs.py refuses to pair runs retrieved with different
+  anchors (qa_mesh.recorded_name_anchors: a file that names none, or an unset
+  span, was narrow), since two runs from either side of 2026-12-01 would
+  otherwise pair on every other key. Measured without a model call: on the
+  founding gold set (data/mesh-founding, 47 questions, 14 ticks) narrow, w6
+  and r14 retrieve the same entities for every question, 72 of the 90 present,
+  and their Constellations are identical; on the demo mesh `theogony mesh demo`
+  builds (723 nodes), 63 of 78 present, identical in all settings. AGENTS.md
+  ("What is true today") and llms.txt name 2026-12-01: every figure measured
+  with the default anchors before that date is at the narrow ones, and the
+  sittings that set the options name theirs. The default carries two known
+  defects until their tickets close: PHX-1146's fragment anchors from names
+  spelled in single letters (none moved the gold in PHX-1144's sitting; on
+  2Wiki r14 forms `so` and `os` inside "S.O.S.", which name no node in an
+  index rebuilt from the readings, and that question's material is the same in
+  all three settings), and PHX-1148, found in this change's review: a
+  capitalised word whose first letter lies outside a-z loses it in the label
+  fold ("Åland" is asked as `land`). The PHX-1144 notebook stays as run: its
+  sitting's commit.txt pins bf0c22b, where an unset flag is the narrow anchors;
+  a re-run needs REF at a tag on bf0c22b, as the etappe says, since the n arm
+  at a later commit would be the wide anchors (and the verdicts script refuses
+  it).
+relates_to:
+  - PHX-1144   # the sitting that decided it
+  - PHX-1142   # the wide anchors
+  - PHX-1145   # raw spans
+  - PHX-1146   # fragment anchors the default now carries
+  - PHX-1148   # initials outside a-z the label fold cuts, found in this review
+  - PHX-1140   # whose set-aside of a seeding by question form rests on this default
+linked_docs:
+  - docs/etappes/fresh_questions.md
+linked_scripts:
+  - scripts/mesh_qa_constellation.py

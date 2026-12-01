@@ -177,8 +177,8 @@ def test_sizes_only_and_answers_pass_the_same_retrieval_options() -> None:
     none = argparse.Namespace(
         seeds=None,
         name_anchor_span=None,
-        name_anchor_unicode=False,
-        name_anchor_raw_spans=False,
+        name_anchor_unicode=None,
+        name_anchor_raw_spans=None,
         stable_ties=None,
     )
     assert harness._retrieve_kwargs(none) == {}  # type: ignore[attr-defined]
@@ -187,11 +187,47 @@ def test_sizes_only_and_answers_pass_the_same_retrieval_options() -> None:
     off = argparse.Namespace(
         seeds=None,
         name_anchor_span=None,
-        name_anchor_unicode=False,
-        name_anchor_raw_spans=False,
+        name_anchor_unicode=None,
+        name_anchor_raw_spans=None,
         stable_ties=False,
     )
     assert harness._retrieve_kwargs(off) == {"stable_ties": False}  # type: ignore[attr-defined]
     assert harness._stable_ties(none) is DEFAULT_STABLE_TIES  # type: ignore[attr-defined]
     assert harness._stable_ties(off) is False  # type: ignore[attr-defined]
     assert source.count('"stable_ties": _stable_ties(args),') == 2
+
+
+def test_a_run_records_the_name_anchors_it_used() -> None:
+    """PHX-1147 made the wide anchors the default, so an unset flag no longer
+    means the narrow ones. A run records what it used, and the narrow anchors
+    stay reachable with explicit flags."""
+    harness = _harness()
+    unset = argparse.Namespace(
+        seeds=None,
+        name_anchor_span=None,
+        name_anchor_unicode=None,
+        name_anchor_raw_spans=None,
+        stable_ties=None,
+    )
+    assert harness._name_anchors(unset) == {  # type: ignore[attr-defined]
+        "name_anchor_span": 14,
+        "name_anchor_unicode": True,
+        "name_anchor_raw_spans": True,
+    }
+    narrow = argparse.Namespace(
+        seeds=None,
+        name_anchor_span=3,
+        name_anchor_unicode=False,
+        name_anchor_raw_spans=False,
+        stable_ties=None,
+    )
+    assert harness._retrieve_kwargs(narrow) == {  # type: ignore[attr-defined]
+        "name_anchor_max_span": 3,
+        "name_anchor_unicode": False,
+        "name_anchor_raw_spans": False,
+    }
+    assert harness._name_anchors(narrow) == {  # type: ignore[attr-defined]
+        "name_anchor_span": 3,
+        "name_anchor_unicode": False,
+        "name_anchor_raw_spans": False,
+    }
