@@ -1,7 +1,7 @@
 id: PHX-1144
 category: evaluation
 priority: medium
-status: in_progress
+status: done
 generation_target: MESH — retrieval seeding (name anchors), answer benchmark on unseen questions
 title: "The wider name anchors on questions no measurement has seen"
 filed_by: Claude Code (2026-11-29, from PHX-1143)
@@ -92,9 +92,6 @@ description: >
   the sitting is extended with more 2Wiki questions. A sitting cut short (a
   spend limit, a disconnected runtime, a mesh without a verdict) decides
   nothing and is resumed or reported as such.
-remaining: >
-  The sitting on Colab (the maintainer runs the notebook with a DeepSeek key
-  as a Colab secret), the results copied back, the verdicts, the etappe.
 acceptance: >
   PHX-1143's four expectations on unseen questions, and PHX-1145's form
   beside them, each marked met, contradicted or undecided by its stated
@@ -102,12 +99,46 @@ acceptance: >
   4.3 USD at DeepSeek's off-peak price (roughly 3.3 to 5.6; twice that at
   peak, which the notebook refuses to start into), and 2,700 answers, about
   0.1 USD, against a balance of 5.9 USD that is not topped up.
+resolution: >
+  Done 2026-12-01 (docs/etappes/fresh_questions.md): all eight expectations
+  met ((1) and (3) on 2Wiki, where they were registered; the six bounds on
+  both meshes), so by the consequence written first the wide anchors
+  become retrieve()'s default in r14's form, in a change of its own
+  (PHX-1147). The sitting ran at the snapshot bf0c22b, under the
+  registration's final text. 2Wiki on Colab: 3,971 passages read off-peak
+  (2.05 USD, one failure retried), mesh 476.6 min, answers. HotpotQA: 2,976
+  passages read on Colab in DeepSeek's peak with the notebook's guard set
+  aside (3.62 USD in two passes: the first stopped at its 2.40 USD limit
+  after 1,841 calls, the second read the other 1,136); Colab's CPU built at about 10 s per paragraph, so the mesh
+  was built on the laptop from the same readings with the snapshot code
+  (103.2 min; Python 3.13, lancedb 0.38, torch 2.11 against Colab's 3.12,
+  0.41, 2.15), and its three runs answered there. 2,700 answers, all served
+  by deepseek-flash, none failed, 0.30 USD; the first 2Wiki n run stopped at
+  its 0.15 USD limit on a cold prompt cache and was rerun in full. Holds the
+  gold, n / w6 / r14: 2Wiki 376 / 411 / 410, HotpotQA 186 / 190 / 191; EM
+  50.5 / 55.5 / 55.5 and 52.3 / 53.3 / 53.0. (1) 35 / 0, p = 6e-11; (2) 0
+  and 0; (3) 42 / 12, p = 5e-5; (4) -30 and -3; (5) 1 and 0; (6) 0 and +1;
+  (7) 1 and 0; (8) -30 and -2. An independent recomputation agrees on all
+  fourteen verdicts; the HotpotQA material reproduces from the mesh on all
+  300 questions in each setting. Read after the fact: the 2Wiki lead holds
+  on the 513 questions that share no gold title with the 1,000 (26 / 0, 36 /
+  10); per 1,000 it is about the record's (58 against 56 in material, +50 against
+  +38 and +45 net answers). r14's one 2Wiki loss is a span n and w6 form
+  across "(1918" into the genre tag `adventure film`, which r14 does not;
+  r14's one HotpotQA gain keeps the year in "Spring 1945 offensive in Italy".
+  No PHX-1146 fragment appeared. The registration's join claim ("all 6,119")
+  holds on HippoRAG_v2's own files; on the 2Wiki release the join reproduces
+  98.1% of 9,999 paragraphs, above the 95% threshold.
 relates_to:
   - PHX-1143   # the four expectations, on a premise that failed
   - PHX-1142   # the wide anchors
   - PHX-1145   # raw spans, the option this measures beside them
   - PHX-1140   # whose set-aside rests on this default
   - PHX-1125   # the model behind the name
+  - PHX-1146   # fragment anchors, open; none in this sitting
+  - PHX-1147   # the default change this sitting decided
+linked_docs:
+  - docs/etappes/fresh_questions.md
 linked_scripts:
   - scripts/qa_fresh_questions.py
   - notebooks/phx1144_readings.py
