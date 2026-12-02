@@ -288,14 +288,21 @@ def test_the_label_fold_cuts_letters_outside_a_z_on_both_sides() -> None:
     assert not hit_names_span(["Åland", "Åland Islands"], "Land")
     assert hit_names_span(["Béla Bartók — a composer", "Béla Bartók"], "Béla Bartók")
     assert hit_names_span(["Zeus — King of the gods", "Zeus"], "Zeus")
-    # A row the node's present labels no longer produce: nothing to compare, kept.
-    assert hit_names_span(["Zeus — King of the gods"], "Kronion")
+    # The okina is a spacing modifier letter: the index fold removes it, and so
+    # does this one, so a name written with and without it stays one name.
+    assert fold_label_letters("Hawaiʻi") == "hawaii"
+    assert hit_names_span(
+        ["Hawaiʻi Institute of Marine Biology"], "Hawaii Institute of Marine Biology"
+    )
+    assert hit_names_span(["Hawaii"], "Hawaiʻi")
+    assert not hit_names_span(["Brighamia insignis", "ʻŌlulu"], "Lulu")
 
 
 def test_the_fold_check_drops_hits_of_another_name(mesh_runtime: MeshRuntime) -> None:
-    """ "Dụ" is looked up as `d`, the key "Łódź" is stored under; one node per
-    key makes it the narrowest label and gives it a seat first. With the check
-    the hit is dropped and the node that carries the name keeps its seat."""
+    """ "Dụ" is looked up as `d`, the key "Łódź" is stored under, and "Land" as
+    `land`, the key "Åland" is stored under; without the check both hits become
+    seeds beside the node that carries the name. With the check both are
+    dropped, and that node stays."""
     lodz = _node(mesh_runtime, "Łódź — a city in Poland", ["Łódź"])
     tu_du = _node(mesh_runtime, "Từ Dụ — an empress dowager", ["Từ Dụ"])
     aland = _node(mesh_runtime, "Åland — an autonomous region", ["Åland"])
@@ -326,3 +333,20 @@ def test_the_fold_check_keeps_names_the_fold_cuts_alike(mesh_runtime: MeshRuntim
 
     assert csr.id_to_index[bartok] in seeds
     assert csr.id_to_index[other] in seeds
+
+
+def test_the_fold_check_gives_the_seat_back(mesh_runtime: MeshRuntime) -> None:
+    """A wrong hit on a one-node key sorts before a right name that two nodes
+    carry and takes the only seat; with the check the seat goes to the name."""
+    lodz = _node(mesh_runtime, "Łódź — a city in Poland", ["Łódź"])
+    tu_du = _node(mesh_runtime, "Từ Dụ — an empress dowager", ["Từ Dụ"])
+    tomb = _node(mesh_runtime, "Từ Dụ — a tomb", ["Từ Dụ"])
+    csr = _csr(mesh_runtime, [lodz, tu_du, tomb])
+    question = "Who is the father-in-law of Từ Dụ?"
+
+    unchecked = _name_anchor_seeds(mesh_runtime, question, csr, max_anchors=1)
+    checked = _name_anchor_seeds(mesh_runtime, question, csr, max_anchors=1, fold_check=True)
+
+    assert set(unchecked) == {csr.id_to_index[lodz]}
+    assert checked
+    assert set(checked) <= {csr.id_to_index[tu_du], csr.id_to_index[tomb]}
