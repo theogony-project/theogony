@@ -269,3 +269,60 @@ def test_raw_spans_keep_digits_and_one_space(mesh_runtime: MeshRuntime) -> None:
 
     assert csr.id_to_index[trophy] not in joined
     assert csr.id_to_index[trophy] in raw
+
+
+def test_the_label_fold_cuts_letters_outside_a_z_on_both_sides() -> None:
+    """PHX-1148: the index fold keeps a-z only, so a span and a label of
+    different names meet on what is left of them; the letter-keeping fold
+    tells them apart, and agrees with the index fold on text in a-z."""
+    from theogony.mesh.storage.nodes import _normalize_label, fold_label_letters, hit_names_span
+
+    assert _normalize_label("Dụ") == _normalize_label("Łódź") == "d"
+    assert fold_label_letters("Dụ") == "du"
+    assert fold_label_letters("Łódź") == "łodz"
+    assert fold_label_letters("Åland") == "aland"
+    for plain in ("O.K. Connery", "Zeus's Thunderbolt", "The 2000 ICC KnockOut Trophy"):
+        assert fold_label_letters(plain) == _normalize_label(plain)
+
+    assert not hit_names_span(["Łódź — a city in Poland", "Łódź"], "Dụ")
+    assert not hit_names_span(["Åland", "Åland Islands"], "Land")
+    assert hit_names_span(["Béla Bartók — a composer", "Béla Bartók"], "Béla Bartók")
+    assert hit_names_span(["Zeus — King of the gods", "Zeus"], "Zeus")
+    # A row the node's present labels no longer produce: nothing to compare, kept.
+    assert hit_names_span(["Zeus — King of the gods"], "Kronion")
+
+
+def test_the_fold_check_drops_hits_of_another_name(mesh_runtime: MeshRuntime) -> None:
+    """ "Dụ" is looked up as `d`, the key "Łódź" is stored under; one node per
+    key makes it the narrowest label and gives it a seat first. With the check
+    the hit is dropped and the node that carries the name keeps its seat."""
+    lodz = _node(mesh_runtime, "Łódź — a city in Poland", ["Łódź"])
+    tu_du = _node(mesh_runtime, "Từ Dụ — an empress dowager", ["Từ Dụ"])
+    aland = _node(mesh_runtime, "Åland — an autonomous region", ["Åland"])
+    csr = _csr(mesh_runtime, [lodz, tu_du, aland])
+    question = "Who is the father-in-law of Từ Dụ, who never saw TV Land?"
+
+    unchecked = _name_anchor_seeds(mesh_runtime, question, csr)
+    checked = _name_anchor_seeds(mesh_runtime, question, csr, fold_check=True)
+
+    assert csr.id_to_index[lodz] in unchecked
+    assert csr.id_to_index[aland] in unchecked
+    assert csr.id_to_index[tu_du] in unchecked
+    assert csr.id_to_index[lodz] not in checked
+    assert csr.id_to_index[aland] not in checked
+    assert csr.id_to_index[tu_du] in checked
+
+
+def test_the_fold_check_keeps_names_the_fold_cuts_alike(mesh_runtime: MeshRuntime) -> None:
+    """Most spans the fold cuts find the node that carries the same name, cut
+    the same way: those hits stay."""
+    bartok = _node(mesh_runtime, "Béla Bartók — a Hungarian composer", ["Béla Bartók"])
+    other = _node(mesh_runtime, "Zeus — King of the gods", ["Zeus"])
+    csr = _csr(mesh_runtime, [bartok, other])
+
+    seeds = _name_anchor_seeds(
+        mesh_runtime, "Did Béla Bartók write about Zeus?", csr, fold_check=True
+    )
+
+    assert csr.id_to_index[bartok] in seeds
+    assert csr.id_to_index[other] in seeds

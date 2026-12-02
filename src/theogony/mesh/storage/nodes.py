@@ -15,6 +15,7 @@ import contextlib
 import json
 import re
 import threading
+import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -33,6 +34,42 @@ def _normalize_label(label: str) -> str:
     raw = re.sub(r"'s\b", "", raw)
     raw = re.sub(r"[^a-z0-9\s]", "", raw)
     return raw.strip()
+
+
+def fold_label_letters(label: str) -> str:
+    """The label index's fold without its cut: letters of any script are kept.
+
+    `_normalize_label` keeps only a-z, 0-9 and whitespace, so the index stores
+    "Łódź" as `d` and "Åland" as `land`, and a question's "Dụ" is looked up as
+    `d` (PHX-1148). This fold decomposes the text (NFKD), drops the combining
+    marks and removes what that fold removes except letters and digits of other
+    scripts: "Łódź" is `łodz`, "Dụ" `du`, "Åland" `aland`. On text in a-z the
+    two folds agree.
+    """
+    raw = unicodedata.normalize("NFKD", label.lower().strip())
+    raw = "".join(ch for ch in raw if not unicodedata.combining(ch))
+    raw = re.sub(r"'s\b", "", raw)
+    raw = re.sub(r"[^\w\s]|_", "", raw)
+    return raw.strip()
+
+
+def hit_names_span(labels: Sequence[str], span: str) -> bool:
+    """Whether a label-index hit names the span it was found for (PHX-1148).
+
+    The index returned the node because one of its labels (its description or a
+    tag, the strings the index is built from) has the span's key under
+    `_normalize_label`. Of the labels that do, the hit counts if one also equals
+    the span under `fold_label_letters`: "Dụ" and "Łódź" share the key `d`, and
+    fold to `du` and `łodz`. A hit none of whose labels has the span's key (a row
+    the node's present labels no longer produce) is kept, since there is nothing
+    to compare it with.
+    """
+    key = _normalize_label(span)
+    same_key = [label for label in labels if label and _normalize_label(label) == key]
+    if not same_key:
+        return True
+    folded = fold_label_letters(span)
+    return any(fold_label_letters(label) == folded for label in same_key)
 
 
 def _create_scalar_index(table: Any, column: str) -> None:

@@ -99,6 +99,13 @@ DEFAULT_NAME_ANCHOR_MAX_SPAN = 14
 DEFAULT_NAME_ANCHOR_UNICODE = True
 DEFAULT_NAME_ANCHOR_RAW_SPANS = True
 
+# Keep a label-index hit as an anchor only if one of the node's labels equals the
+# span under a fold that keeps letters outside a-z (PHX-1148). The index fold cuts
+# them on both sides, so "Dụ" and "Łódź" are both `d` and "Land" in "TV Land"
+# finds Åland; under the wide anchors such a hit names one node and takes a seat
+# first. Off until the material is counted against the default.
+DEFAULT_NAME_ANCHOR_FOLD_CHECK = False
+
 # Order nodes of equal activation by CSR position, so the entity ranking does not
 # depend on top_k. Off until measured in answers: on the meshes of the record ties
 # are the norm, and the stable order changes almost every measured prompt
