@@ -106,10 +106,12 @@ class DeepSeekLLMProvider(LLMProvider):
         self._client = openai.AsyncOpenAI(
             api_key=api_key,
             base_url="https://api.deepseek.com/v1",
-            # The SDK's own Timeout, not httpx's. openai 3.1.0 still took an
-            # httpx.Timeout; 3.61.0, which CI resolved on 2026-12-01, builds its
-            # client on httpx2 and refuses one at construction. The per-phase
-            # values stay: read=300s matters for long structured extraction calls.
+            # The SDK's own Timeout (an httpx2.Timeout under openai 3.x), not
+            # httpx's: httpx2 2.17.0, which CI resolved on 2026-12-01, refuses an
+            # httpx.Timeout at construction, and older httpx2 stored it whole as
+            # each phase. These are only the client's defaults: complete() sends
+            # its own timeout with every request (120 s, at least
+            # STRUCTURED_LLM_MIN_TIMEOUT_S for structured output).
             timeout=openai.Timeout(connect=60.0, read=300.0, write=60.0, pool=60.0),
         )
 
