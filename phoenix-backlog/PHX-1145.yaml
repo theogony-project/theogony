@@ -1,0 +1,112 @@
+id: PHX-1145
+category: substrate-retrieval
+priority: low
+status: done
+generation_target: MESH — retrieval seeding (name anchors), answer benchmark
+title: "Seven names no name anchor reads: longer than six words, or punctuation the label index and the tokenizer fold differently"
+filed_by: Claude Code (2026-11-30, from PHX-1140)
+created_at: 2026-11-30
+description: >
+  Found in PHX-1140 (docs/etappes/seed_mechanism.md): on 2Wiki the wide
+  anchors of PHX-1142 (spans of six words, any script) still miss seven of
+  the 58 naming questions eight seeds reach. Five names are longer than six
+  tokens: "Music For The Advancement Of Hip Hop" (7), "Le Foto Proibite Di
+  Una Signora Per Bene" (8), "Wherever I Lay My Hat (That'S My Home)" (8),
+  "The Last Paradises: On The Track Of Rare Animals" (9), "Una Prostituta Al
+  Servizio Del Pubblico E In Regola Con Le Leggi Dello Stato" (14). On two the
+  label index and the anchor tokenizer fold the name differently: the index
+  stores "O.K. Connery" as `ok connery` while the joined tokens ask
+  `o k connery`, and it keeps a double space where "To Mary – with Love" had
+  a dash.
+  Built 2026-11-30: retrieve(name_anchor_raw_spans=True), and
+  --name-anchor-raw-spans in scripts/mesh_qa_constellation.py, look a span up
+  as the question wrote it, from its first token's start to its last token's
+  end, with runs of whitespace made one space, so the index folds it with the
+  same function as the label. That also keeps what the tokens skip between
+  them, digits above all ("The 2000 ICC KnockOut Trophy" was asked as `the icc
+  knockout trophy`), and it changes the folding of at least one span on 123
+  of the 1,000 2Wiki questions at span 6 (127 at span 14) and on 172 of the
+  HotpotQA ones (222), counted from the question text before this was
+  committed: not a handful of questions. Off by default.
+  The measurement, on data/mesh-2wiki and data/mesh-hotpotqa, the cached
+  1,000 questions of each (all of them; the sampling seed has no effect), the
+  typed Constellation at top_k 50, k_seeds=1, name anchors in any script.
+  Four settings: w6, PHX-1142's wide anchors (span 6, joined tokens); r6, r9
+  and r14, raw spans of at most 6, 9 and 14 tokens. First the material of all
+  four, counted per question with no model call
+  (data/run_reports/phx1145/spans_ceiling.py, which calls build_qa_jobs
+  directly). Then, if the rule below chooses a setting, one answer sitting
+  per mesh, w6 against it: deepseek-chat named, no fallback, behind the spend
+  limit; SQuAD exact match; the exact two-sided paired sign test. The rule is
+  applied by data/run_reports/phx1145/choose.py and the verdicts by
+  verdicts.py, both written before the count; verdicts.py recomputes the
+  choice, asserts that each run's ceilings agree with the count, and checks
+  w6's material against PHX-1140's w1 (2Wiki) and PHX-1142's wide (HotpotQA).
+  What was known: w6's prompts are those of PHX-1140's w1 and PHX-1142's wide
+  runs, which the same model has answered; re-asking them changes the exact
+  match of 27 to 35 2Wiki questions (net at most 9) and 23 HotpotQA ones (15
+  to 17 on the narrow prompts). A read-only lookup of the seven questions'
+  spans in the 2Wiki label index, made by the reviewer of this registration,
+  found each name matching one label at the limit predicted below, so (M1)
+  tests only whether a seeded node reaches the top 50, and no limit below 14
+  can hold all seven. Written before the material count and before any
+  answer:
+  (M1) On 2Wiki, r6's material holds the gold on the two questions of the two
+  punctuation names, r9's also on the four questions of the names of seven
+  to nine tokens, and r14's on all seven. Contradicted if any of these fails.
+  (M2), for each raw setting: on each mesh its material misses the gold on at
+  most three questions w6's holds. Met for a setting if both meshes are within
+  the bound; contradicted for it otherwise.
+  The rule for the span limit, written first: 14 if r14 holds the gold on all
+  seven and meets (M2); otherwise the largest of 6, 9 and 14 that meets (M2);
+  if none does, no setting is chosen and there is no sitting.
+  (A) On each mesh, the chosen setting does not answer worse than w6:
+  contradicted if w6 is ahead at p < 0.05, or if w6's net lead (better minus
+  worse) is twelve questions or more; met otherwise. A run with any failed
+  call gets no verdict. Under re-asking noise alone a net of twelve or more
+  comes up 0.5% to 2% of the time per mesh at 23 to 35 discordant questions,
+  4% at 45 and 8% at 60, if the change moves more answers. The fifty-discordant rule is
+  replaced by this bound because a change that moves few answers cannot
+  gather fifty discordant questions (PHX-1142); PHX-1143 used a bound too,
+  contradicted by eleven or more.
+  Consequences, written first. If the chosen setting meets (M2) and (A) on
+  both meshes, raw spans at that limit join the wide anchors as the option
+  PHX-1144 measures for a default; a contradicted (M1) beside them is
+  reported as an error in the trace's account of the seven and does not
+  change that. If (A) is contradicted on either mesh, or no setting is
+  chosen, raw spans stay a separate option and PHX-1144 measures PHX-1142's
+  setting. No default changes here.
+acceptance: >
+  The anchors and the label index fold names the same way and a span limit
+  is chosen by measurement, with the material counted and, if it moves, the
+  answers. A recorded null counts. About 4,000 calls, under 1 USD.
+resolution: >
+  Done 2026-11-30 (docs/etappes/raw_anchor_spans.md), the default unchanged.
+  The material 03:54-04:28 UTC, the answers 04:28-04:40 UTC, from the
+  snapshot 002e71e; 4,000 answers served by deepseek-flash, none failed, 0.15
+  USD; every run's ceilings agree with the count, and w6's material equals
+  PHX-1140's w1 and PHX-1142's wide on all 1,000 questions of each mesh.
+  Material, holds the gold: 2Wiki w6 666, r6 668, r9 672, r14 673 (gained 2,
+  6, 7, lost 0); HotpotQA w6 507, each raw setting 505 (lost 2, gained 0).
+  (M1) met: r6 holds the two punctuation names, r9 also the four of seven to
+  nine tokens, r14 all seven. (M2) met for r6, r9 and r14 (at most 2 lost).
+  The rule chose 14. (A) met on both meshes: 2Wiki 52.5% against 52.2%
+  (19 / 16, w6 net lead -3, p = 0.74); HotpotQA 44.7% against 43.9% (15 / 7,
+  net -8, p = 0.13). By the consequence for (M2) and (A) met, raw spans of up
+  to 14 tokens join the wide anchors as the option PHX-1144 measures. The two
+  HotpotQA losses have two causes. On the M*A*S*H question, spans that
+  begin or end inside the name fold to multi-letter fragments (`ma`, `mas`,
+  `as`) that name unrelated nodes by acronym and, under the cap of eight
+  anchors, displaced "Kentucky Jones"; PHX-1146. On the T.I. question the
+  whole name folds to `ti`, which also names Texas Instruments: an anchor
+  homonym, added without displacing any, outside PHX-1146.
+relates_to:
+  - PHX-1140   # where the seven names were traced
+  - PHX-1142   # the wide anchors
+  - PHX-1144   # whether the wider anchors become the default
+  - PHX-1143   # a bound in place of the fifty-discordant rule
+  - PHX-1146   # fragment anchors from spans inside a dotted name
+linked_docs:
+  - docs/etappes/raw_anchor_spans.md
+linked_scripts:
+  - scripts/mesh_qa_constellation.py
