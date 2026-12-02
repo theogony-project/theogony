@@ -56,8 +56,8 @@ def test_the_constants_hold_their_measured_values() -> None:
     assert DEFAULT_NAME_ANCHOR_UNICODE is True, wide
     assert DEFAULT_NAME_ANCHOR_RAW_SPANS is True, wide
     assert DEFAULT_NAME_ANCHOR_FOLD_CHECK is False, (
-        "PHX-1148: the check lost the gold on one HotpotQA question and gained none; "
-        "two of three expectations contradicted there"
+        "PHX-1148: the check lost the gold on one HotpotQA question and gained none, "
+        "contradicting (M2), whose consequence keeps it off"
     )
     assert DEFAULT_TYPED_EDGE_BOOST == 1.0, "PHX-1070: measured, deliberately off"
 

@@ -107,9 +107,9 @@ DEFAULT_NAME_ANCHOR_RAW_SPANS = True
 # first. Off, as measured: on the cached 1,000 questions of each benchmark the
 # wrong hits fall on 13 2Wiki and 29 HotpotQA questions, and the check moves
 # whether the material holds the gold on one, lost (504 against 505 on
-# HotpotQA; 673 / 673 on 2Wiki). Two of the three expectations written first
-# were contradicted on HotpotQA, so by their consequence it stays an option
-# (docs/etappes/anchor_fold_check.md).
+# HotpotQA; 673 / 673 on 2Wiki). That contradicts (M2), no more losses than
+# gains, so by the consequence written first it stays an option
+# (docs/etappes/anchor_fold_check.md); the index fold is PHX-1149.
 DEFAULT_NAME_ANCHOR_FOLD_CHECK = False
 
 # Order nodes of equal activation by CSR position, so the entity ranking does not

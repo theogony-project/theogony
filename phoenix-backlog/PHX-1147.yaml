@@ -51,7 +51,9 @@ resolution: >
   sitting's commit.txt pins bf0c22b, where an unset flag is the narrow anchors;
   a re-run needs REF at a tag on bf0c22b, as the etappe says, since the n arm
   at a later commit would be the wide anchors (and the verdicts script refuses
-  it).
+  it). (2026-12-02: PHX-1148 measured a check against the wrong hits the cut
+  letters cause and left it off; the default still carries them, and the index
+  fold is PHX-1149.)
 relates_to:
   - PHX-1144   # the sitting that decided it
   - PHX-1142   # the wide anchors

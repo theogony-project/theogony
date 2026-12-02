@@ -87,19 +87,37 @@ resolution: >
   - (M3) met on 2Wiki (skipping loses the gold on 14 questions and gains
     none, 659 against 673) and contradicted on HotpotQA (it moves the gold on
     none).
-  By the consequence written first, the check stays an option, off:
-  retrieve(name_anchor_fold_check=True), DEFAULT_NAME_ANCHOR_FOLD_CHECK =
-  False, no flag in the answer harness. The default is unchanged and still
-  carries the wrong hits; skipping is not built.
-  The one HotpotQA loss: the span "S", a fragment of "U.S." (PHX-1146), finds
-  Steve, serine and Sé under `s`, and the check drops Sé. With two hits "S"
-  is narrower than "York", so the eighth anchor seat goes to Steve instead of
-  York Minster, and the gold entity ("United States Senate election in New
-  York, 1994") falls from rank 48 to 63 in a 200-deep Constellation. The
-  default held the gold through a wrong anchor; that reading is after the
-  fact, and the rule is applied as written.
-  The index rebuilt under the letter-keeping fold stays unmeasured and has no
-  ticket: here the wrong hits move the gold on one question of 2,000.
+  (M2) carries the decision: by the consequence written first, the check
+  stays an option, off: retrieve(name_anchor_fold_check=True),
+  DEFAULT_NAME_ANCHOR_FOLD_CHECK = False, no flag in the answer harness. The
+  default is unchanged and still carries the wrong hits; skipping is not
+  built. The index fold, which would drop them at their source, find names
+  written without their diacritics and lift the 32-row truncation behind cut
+  keys, is PHX-1149.
+  The one HotpotQA loss: the span "S", a fragment of "U.S." (PHX-1146),
+  finds Steve, serine and Sé under `s`, and the check drops Sé. With two hits
+  "S" is narrower than "York", so the eighth anchor seat goes to Steve
+  instead of York Minster, and the gold entity ("United States Senate
+  election in New York, 1994") falls from rank 49 to 64 in a 200-deep
+  Constellation. York Minster did not carry the gold: with seven anchors the
+  entity ranks 48th of 50, with only the three right anchors 14th, and adding
+  Steve alone pushes it out. The rule is applied as written.
+  After the review, in 071616a: the letter-keeping fold kept the spacing
+  modifier letters (the okina), which the index fold removes, so with the
+  check on "Hawaii" and "Hawaiʻi" would have parted; it now drops them. The
+  code had compared only labels sharing the span's index key and kept hits
+  with none, a narrowing of the registered rule; on both meshes the two rules
+  drop the same hits (13 and 34) on the same questions, and the code now
+  applies the registered one. A recount of all three settings with 071616a is
+  identical to the first on every question of both meshes.
+  Corrections to the description as committed in 4300b60:
+  - Él is a 2Wiki node, found by the "L" of "James L. Robinson". The "L" of
+    "H. L. Mencken" finds "Lot in Islam" and Lut ibn Haran, through their tag
+    "Lūṭ", on HotpotQA.
+  - "Mía" finds West Springfield, Massachusetts and MA, a prototype boat, not
+    the state.
+  - "the 39 hits that come through a cut label" counts questions. The hits
+    are 43: 12 on 2Wiki and 31 on HotpotQA.
 acceptance: >
   The anchors and the label index are compared under one fold that keeps
   letters outside a-z, or such spans are skipped, with the material counted on
@@ -110,6 +128,7 @@ relates_to:
   - PHX-1142   # the wide anchors, letters of any script
   - PHX-1081   # narrowest label first: why a wrong single-node hit takes a seat
   - PHX-1146   # fragment anchors, the default's other known defect
+  - PHX-1149   # the index fold this ticket set aside
 linked_scripts:
   - data/run_reports/phx1148/phx1148_scope.py
   - data/run_reports/phx1148/phx1148_scope_symmetric.py

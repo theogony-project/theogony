@@ -10,24 +10,28 @@
 >
 > *Method.*
 > - Two read-only passes over the label index counted the problem.
-> - The check: an anchor hit counts only if one of the node's labels equals
->   the span under a fold that keeps letters (NFKD, combining marks removed).
->   It only removes hits.
+> - The check keeps an anchor hit only if one of the node's labels equals the
+>   span under a fold that keeps letters (NFKD, combining marks removed). It
+>   only removes hits.
 > - The ticket's other option, skipping every span the fold cuts, ran as a
 >   third setting beside the default.
 > - The material was counted with no model call, on the cached 1,000
 >   questions of 2Wiki and HotpotQA.
-> - Three expectations and their consequences were committed before the count.
+> - Three expectations and their consequences were committed before the
+>   count.
 >
 > *Result.*
 > - **Mostly on the label side.** A hit names a node of another name on 13
 >   2Wiki and 29 HotpotQA questions. On 1 and 2 of them the span was cut; on
->   the rest the label was ("St" in "1St Baronet" finds Söğüt, stored as `st`).
+>   the rest the label was ("St" in "1St Baronet" finds Söğüt, stored as
+>   `st`).
 > - **The check, 2Wiki.** It changes the anchors and the material on exactly
 >   those 13 questions, and the gold on none (673 against 673).
 > - **The check, HotpotQA.** It changes them on 27 of the 29 questions. It
->   loses the gold on one and gains it on none (504 against 505). On that one
->   the freed anchor seat moved from one wrong anchor to another, and the gold
+>   loses the gold on one and gains it on none (504 against 505).
+> - **The one loss.** There the dropped hit held no seat, but losing it made
+>   the fragment "S" narrower than "York". So the eighth anchor seat moved
+>   from one wrong anchor (York Minster) to another (Steve), and the gold
 >   entity fell out of the top 50.
 > - **Skipping.** On 2Wiki it loses the gold on 14 questions and gains none
 >   (659 against 673), because most spans the fold cuts find the right node.
@@ -36,25 +40,33 @@
 > *Decision.*
 > - Verdicts: (M1) met on both meshes. (M2) and (M3) met on 2Wiki and
 >   contradicted on HotpotQA, each by the count above.
-> - By the consequence written first, the check stays an option, off. The
->   default is unchanged, and skipping is not built.
+> - (M2) carries the decision. By the consequence written first, the check
+>   stays an option, off, and the default is unchanged. Skipping is not built.
+> - The index fold, the ticket's first option, goes to PHX-1149.
 >
 > *Limits.* One count per mesh, material only, no answers. The check never
 > adds a hit, so a name written without its diacritics ("Aland" for Åland)
-> is still not found. The index rebuilt under the letter-keeping fold, the
-> ticket's first option, was not measured.
+> is still not found.
 
 **Status:** 2026-12-02. PHX-1148 measured, the check shipped as a lever,
-the default unchanged.
+the default unchanged. A review then corrected the check's fold and rule, and
+a recount with the corrected code reproduced every figure (see *After the
+review*).
 
 **Timeline (UTC):**
 - **07:40:55.** Expectations committed, in `4300b60`.
-- **07:45.** Count launched on both meshes, from the working tree that became
+- **07:44:49.** First launch on both meshes. It stopped at 07:44:54 on an
+  error in the script (`retrieve_module.__file__`), before any question was
+  counted.
+- **07:47:56.** Count launched again, from the working tree that became
   `a9b31d9`.
 - **07:50:12.** `a9b31d9` committed. Between the launch and the commit, `ruff
   format` changed the layout of one file.
-- **07:50:44.** Verdict script written, before either count had ended.
+- **07:50:44.** Verdict script written, while the counts ran and before
+  either had ended.
 - **07:58:12 and 08:01:12.** The 2Wiki and HotpotQA counts ended.
+- **08:57:18.** The review's corrections committed in `071616a`. The recount
+  of all three settings ran from that code.
 
 **Instrument:** the scripts live in the gitignored `data/run_reports/phx1148/`.
 - **Counting the problem:** `phx1148_scope.py` (spans the fold cuts) and
@@ -64,7 +76,10 @@ the default unchanged.
   - whether the material holds the gold;
   - a hash of the prompt;
   - the anchor seeds.
-- **The verdicts:** `verdicts.py`, output in `verdicts.out`.
+- **Skipping.** The instrument replaces the runtime's `label_matches` so that
+  a span the fold cuts gets no hit; nothing else changes.
+- **The verdicts:** `verdicts.py`, output in `verdicts.out`. The recount is
+  in `fold_<mesh>_v2.json`.
 - **Settings shared by all three runs:**
   - `data/mesh-2wiki` and `data/mesh-hotpotqa`, the cached 1,000 questions of
     each;
@@ -104,15 +119,20 @@ Two passes, with no model call, under the default anchors:
 | | 2Wiki | HotpotQA |
 |---|---|---|
 | Questions with a wrong hit | 13 | 29 |
-| … through a cut span | 1 ("Dụ" → `d` → Łódź) | 2 ("Béla" → `bla` → the Balochistan Liberation Army; "Mía" → `ma` → Massachusetts) |
+| … through a cut span | 1 ("Dụ" → `d` → Łódź) | 2 ("Béla" → `bla` → the Balochistan Liberation Army; "Mía" → `ma` → West Springfield, Massachusetts and MA, a prototype boat) |
 | … through a cut label only | 12 | 27 |
+| Wrong hits through a cut label | 12 | 31 |
 
 The labels cut on the index side are names such as:
-- Söğüt, stored as `st`, found on seven 2Wiki questions by the "St" of "1St
-  Baronet" or "St. Mary'S";
-- Åland and Öland (`land`, found by "TV Land");
-- Sé (`s`);
-- Él (`l`);
+- Söğüt, stored as `st`. It is found on seven 2Wiki questions by the "St" of
+  an ordinal "1St" (five questions: "1St Baronet" twice, "1St Viscount
+  Addison", "1St Earl Of Castlehaven", "1St Earl Of Worcester") or of "St."
+  (two: "St. Mary'S School", "Port Of St. Francis").
+- Åland and Öland (`land`, found by "TV Land").
+- Sé (`s`).
+- Él (`l`, found on 2Wiki by the "L" of "James L. Robinson").
+- "Lot in Islam" and Lut ibn Haran, through their tag "Lūṭ" (`l`, found on
+  HotpotQA by the "L" of "H. L. Mencken").
 - ʻŌlulu, a tag of *Brighamia insignis*, found by "Lulu".
 
 On the founding gold set (47 questions, 408 spans), over the founding mesh
@@ -124,19 +144,16 @@ On the record's questions the label side carries most of it.
 ## The check
 
 `retrieve(name_anchor_fold_check=True)` keeps a label-index hit as an anchor
-only if the node carries a label equal to the span under `fold_label_letters`.
+only if one of the node's labels equals the span under `fold_label_letters`.
 That fold:
-- decomposes the text (NFKD);
-- drops the combining marks;
+- decomposes the text (NFKD) and lower-cases it;
+- drops the combining marks and the spacing modifier letters (the okina and
+  the half rings, which the index fold removes too);
 - removes what the index fold removes, but keeps letters and digits of every
   script.
 
-So "Łódź" folds to `łodz`, "Dụ" to `du` and "Åland" to `aland`. On text in
-a–z the two folds agree.
-
-`hit_names_span` compares only the labels that share the span's index key. A
-hit none of whose present labels has that key is kept, since there is nothing
-to compare it with.
+So "Łódź" folds to `łodz`, "Dụ" to `du`, "Åland" to `aland`, and "Hawaiʻi"
+to `hawaii`. On text in a–z the two folds agree.
 
 What the check leaves alone:
 - the index and the eager linker, so no link decision changes;
@@ -160,7 +177,8 @@ Every question whose anchors or material the check moves is one the count
 flagged.
 
 On two flagged HotpotQA questions the check moves nothing. There the dropped
-hit, Sé for the "S" of "Harry S. Truman" and of "M\*A\*S\*H", held no seat.
+hit, Sé for the "S" of "Harry S. Truman" and of "M\*A\*S\*H", held no seat,
+and its removal changed no other.
 
 ### The one question the check loses
 
@@ -172,23 +190,32 @@ The default material holds the gold through the entity "United States Senate
 election in New York, 1994".
 
 The check drops one hit: the span "S", a fragment of "U.S.", finds three
-nodes under `s` (Steve, serine and Sé), and Sé does not carry that name.
-The spans compete for seats as follows:
+nodes under `s` (Steve, serine and Sé), and Sé does not carry that name. The
+spans then compete for seats as follows:
 - With two hits left, "S" is narrower than "York", which has three.
 - So the eighth and last anchor seat goes to Steve, where by default it went
   to York Minster.
 - Neither node is what the question is about. The seat moved from one wrong
   anchor to another, and the second is one of PHX-1146's fragment anchors.
 
-What happens to the gold:
-- In a 200-deep Constellation the 1994 election ranks 48th by default and
-  63rd with the check.
-- At the default 50 it is in the material only without the check.
+What happens to the gold, in the reviewers' counterfactuals:
+- In a 200-deep Constellation the 1994 election ranks 49th by default and
+  64th with the check.
+- At the default 50, these anchor sets keep it in the material:
+  - with only the question's three right anchors (President Nixon, United
+    States Senate, U.S. Senator) it ranks 14th;
+  - with seven anchors, neither York Minster nor Steve, it ranks 48th;
+  - with the default's eight, York Minster included, it ranks 49th.
+- Adding Steve alone pushes it out of the 50.
+
+So the default held the gold despite its wrong anchors, not through one. The
+check lost it because the seat it freed went to a fragment anchor.
 
 ### Skipping costs the right anchors
 
 Skipping the spans the fold cuts removes the hits that were right as well.
-On 2Wiki it loses the gold on 14 questions, among them:
+On 2Wiki it loses the gold on 14 questions. Among them are questions that
+name:
 - "Holm Jølsen";
 - "Leonas Milčius";
 - "Adam Włodek";
@@ -196,9 +223,8 @@ On 2Wiki it loses the gold on 14 questions, among them:
 - "La Marca De Satanás";
 - "Marcelino Manuel Da Graça".
 
-Each of those names finds its own node through the cut key, and only
-through it. Skipping also cannot drop the 39 wrong hits that come through a
-cut label, since their spans are not cut.
+Skipping also cannot drop the 43 wrong hits, on 39 questions, that come
+through a cut label, since their spans are not cut.
 
 ## Verdicts
 
@@ -212,11 +238,59 @@ Written in `PHX-1148.yaml` before the count.
 
 The consequence written first: if (M2) is contradicted on either mesh, the
 check stays an option, off, and the default is unchanged. Skipping is not
-built into `retrieve()` in any case.
+built into `retrieve()` in any case, so (M3) measures only what it would
+cost.
 
-The contradiction rests on one question, and on that question the default
-held the gold through a wrong anchor. That is a reading after the fact. The
-rule was written to be applied as it stands, and it is.
+The contradiction rests on one question. The rule was written to be applied
+as it stands, and it is.
+
+## After the review
+
+Three independent reviewers checked the figures against the raw data, the
+code and the registration, and a skeptic tried to refute each finding. Two
+findings touched the code. Both were corrected in `071616a`, after the count.
+
+**The fold kept the okina.** `fold_label_letters` treated the spacing
+modifier letters (ʻ ʾ ʿ, Unicode Lm) as letters, while the index fold removes
+them. "Hawaii" and "Hawaiʻi" share a key and folded apart, so the check would
+have dropped the right node for either spelling. A scan found 10 2Wiki and 14
+HotpotQA nodes it would have made unreachable by their name written without
+the mark, among them:
+- Kekuʻiapoiwa II;
+- Oʻahu;
+- al-Aḥsāʾ.
+
+None of the 2,000 questions writes such a span, and every wrong hit counted
+above involves no such letter. The fold now drops U+02B0–U+02FF with the
+combining marks, and lower-cases after decomposing.
+
+**The rule had been narrowed.** The registration says a hit counts if any of
+the node's labels equals the span under the letter-keeping fold. The code
+that ran first compared only the labels sharing the span's index key, and it
+kept a hit none of whose labels had that key.
+
+On both meshes the two rules drop the same hits on the same questions:
+- every one of the 12,340 2Wiki and 24,653 HotpotQA hits has a label with the
+  span's key;
+- each rule drops 13 hits on 2Wiki and 34 on HotpotQA.
+
+The code now applies the registered rule.
+
+**The recount.** All three settings were counted again with `071616a`. The
+result is identical to the first count on every question of both meshes:
+whether the material holds the gold, the prompt's hash and the anchor seeds.
+
+The review also corrected the documents, including the "after the fact"
+reading of the one loss: the first draft said the default held the gold
+through a wrong anchor. Three facts in the ticket's description were wrong as
+committed in `4300b60`, and the resolution corrects them rather than the
+registered text:
+- **Él and "H. L. Mencken".** Él is a 2Wiki node, and the Mencken question is
+  a HotpotQA one.
+- **"Mía".** It finds West Springfield, Massachusetts and the boat MA, not the
+  state.
+- **"39".** The figure counts questions; the wrong hits through a cut label
+  are 43.
 
 ## What stands
 
@@ -229,6 +303,14 @@ rule was written to be applied as it stands, and it is.
   has no flag for it.
 - **Skipping spans the fold cuts is the worse remedy.** On 2Wiki it costs 14
   questions' gold, and it cannot reach the label side.
+- **The index fold is PHX-1149.** A label index built under the
+  letter-keeping fold would:
+  - drop the wrong hits at their source;
+  - find a name written without its diacritics;
+  - lift the 32-row truncation behind keys that many cut names share.
+
+  It changes what every later write links to, so it needs a replayed read to
+  measure.
 
 ## Limits
 
@@ -240,6 +322,6 @@ rule was written to be applied as it stands, and it is.
   diacritics still misses its node.
 - **The truncation is unchanged.** A label read keeps 32 rows per key, so a
   right node behind 32 others with the same cut key stays unreachable.
-- **The index option is unmeasured.** A label index rebuilt under the
-  letter-keeping fold would fix both of the last two points. It would change
-  what every later write links to and needs a measurement of its own.
+- **Compatibility symbols.** NFKD turns a symbol such as ™ into letters that
+  the index fold deletes. So "Coca-Cola" would fail the check against a label
+  "Coca-Cola™". No label in either mesh is affected.
