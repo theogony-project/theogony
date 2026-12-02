@@ -94,7 +94,8 @@ DEFAULT_NAME_ANCHORS = True
 # before that date is at them, and the sittings that set the options (PHX-1140,
 # PHX-1142, PHX-1143, PHX-1144, PHX-1145) name theirs (PHX-1147). The label fold
 # keeps only a-z, so a capitalised word whose first letter lies outside it loses
-# that letter or the whole word before the lookup (PHX-1148).
+# that letter or the whole word before the lookup, and the index cuts labels
+# the same way (PHX-1148; the check below is measured and off).
 DEFAULT_NAME_ANCHOR_MAX_SPAN = 14
 DEFAULT_NAME_ANCHOR_UNICODE = True
 DEFAULT_NAME_ANCHOR_RAW_SPANS = True
@@ -103,7 +104,12 @@ DEFAULT_NAME_ANCHOR_RAW_SPANS = True
 # span under a fold that keeps letters outside a-z (PHX-1148). The index fold cuts
 # them on both sides, so "Dụ" and "Łódź" are both `d` and "Land" in "TV Land"
 # finds Åland; under the wide anchors such a hit names one node and takes a seat
-# first. Off until the material is counted against the default.
+# first. Off, as measured: on the cached 1,000 questions of each benchmark the
+# wrong hits fall on 13 2Wiki and 29 HotpotQA questions, and the check moves
+# whether the material holds the gold on one, lost (504 against 505 on
+# HotpotQA; 673 / 673 on 2Wiki). Two of the three expectations written first
+# were contradicted on HotpotQA, so by their consequence it stays an option
+# (docs/etappes/anchor_fold_check.md).
 DEFAULT_NAME_ANCHOR_FOLD_CHECK = False
 
 # Order nodes of equal activation by CSR position, so the entity ranking does not

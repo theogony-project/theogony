@@ -1,7 +1,7 @@
 id: PHX-1148
 category: substrate-retrieval
 priority: medium
-status: in_progress
+status: measured_and_shipped_as_a_lever
 generation_target: MESH — retrieval seeding (name anchors), the label fold
 title: "Name anchors whose letters lie outside a–z lose them in the label fold"
 filed_by: Claude Code (2026-12-01, from the review of PHX-1147)
@@ -76,10 +76,30 @@ description: >
   answer sitting: at most 13 and 29 questions can move, too few for a paired
   test to tell a change from re-asking noise (PHX-1145 measured 23 to 35
   questions moving between two askings of the same prompts).
-remaining: >
-  The expectations above are committed before the count. Left: build the
-  check in retrieve(), count the material of the three settings on both
-  meshes, apply the consequences, and write the etappe.
+resolution: >
+  Measured 2026-12-02 (docs/etappes/anchor_fold_check.md), with no model
+  call, on the cached 1,000 questions of each mesh. Verdicts:
+  - (M1) met on both meshes: the check moves anchors and material only on
+    flagged questions (13 of 13 on 2Wiki, 27 of 29 on HotpotQA; on the other
+    two the dropped hit held no seat).
+  - (M2) met on 2Wiki (gold gained / lost 0 / 0, 673 against 673) and
+    contradicted on HotpotQA (0 / 1, 504 against 505).
+  - (M3) met on 2Wiki (skipping loses the gold on 14 questions and gains
+    none, 659 against 673) and contradicted on HotpotQA (it moves the gold on
+    none).
+  By the consequence written first, the check stays an option, off:
+  retrieve(name_anchor_fold_check=True), DEFAULT_NAME_ANCHOR_FOLD_CHECK =
+  False, no flag in the answer harness. The default is unchanged and still
+  carries the wrong hits; skipping is not built.
+  The one HotpotQA loss: the span "S", a fragment of "U.S." (PHX-1146), finds
+  Steve, serine and Sé under `s`, and the check drops Sé. With two hits "S"
+  is narrower than "York", so the eighth anchor seat goes to Steve instead of
+  York Minster, and the gold entity ("United States Senate election in New
+  York, 1994") falls from rank 48 to 63 in a 200-deep Constellation. The
+  default held the gold through a wrong anchor; that reading is after the
+  fact, and the rule is applied as written.
+  The index rebuilt under the letter-keeping fold stays unmeasured and has no
+  ticket: here the wrong hits move the gold on one question of 2,000.
 acceptance: >
   The anchors and the label index are compared under one fold that keeps
   letters outside a-z, or such spans are skipped, with the material counted on
@@ -93,3 +113,7 @@ relates_to:
 linked_scripts:
   - data/run_reports/phx1148/phx1148_scope.py
   - data/run_reports/phx1148/phx1148_scope_symmetric.py
+  - data/run_reports/phx1148/fold_ceiling.py
+  - data/run_reports/phx1148/verdicts.py
+linked_docs:
+  - docs/etappes/anchor_fold_check.md
