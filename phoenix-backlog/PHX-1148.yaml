@@ -1,0 +1,138 @@
+id: PHX-1148
+category: substrate-retrieval
+priority: medium
+status: measured_and_shipped_as_a_lever
+generation_target: MESH — retrieval seeding (name anchors), the label fold
+title: "Name anchors whose letters lie outside a–z lose them in the label fold"
+filed_by: Claude Code (2026-12-01, from the review of PHX-1147)
+created_at: 2026-12-01
+description: >
+  `_normalize_label` keeps only a-z, 0-9 and whitespace. The label index folds
+  every label with it, and the name anchors fold every span with it, so a
+  letter outside a-z disappears on both sides: the question's "Dụ" is looked
+  up as `d`, and the node "Łódź" is stored under `d` too. Under the wide
+  default anchors (PHX-1147), which read letters of any script, the two meet:
+  the span names one node of another name, and a label that names one node
+  takes an anchor seat before any other (PHX-1081's narrowest-first order).
+
+  What was known before any material was counted, from two read-only passes
+  over the label index (data/run_reports/phx1148/, no model call, the wide
+  default anchors, the cached 1,000 questions of each benchmark):
+  - On 97 of the 2Wiki questions and 35 of the HotpotQA ones at least one span
+    folds differently under a fold that keeps letters (NFKD, combining marks
+    removed, every other non-word character removed as before). Almost all
+    their hits are right: the node carries the same name, cut the same way.
+    So skipping such spans, the ticket's second option, would drop those
+    anchors.
+  - A hit is wrong when none of the node's labels (its description and its
+    tags, the strings the index was built from) equals the span under that
+    fold. Counted over every span: 13 questions on 2Wiki and 29 on HotpotQA
+    have such a hit. On 3 of them the span was cut ("Dụ" to `d`, Łódź; "Béla"
+    to `bla`, the Balochistan Liberation Army; "Mía" to `ma`, Massachusetts);
+    on the other 39 the label was ("St" in "1St Baronet" finds Söğüt, stored as
+    `st`; "Land" in "TV Land" finds Åland and Öland; "I" finds "Aghbugha I
+    Jaqeli"; "L" in "H. L. Mencken" finds Él and "Lot in Islam").
+  - On the founding gold set (47 questions) over data/mesh-founding and over
+    the demo mesh (data/mesh), no hit of any span fails that test.
+
+  The fix built here: a check on the query side. A label-index hit counts as
+  an anchor only if one of the node's labels equals the span under the fold
+  that keeps letters (`name_anchor_fold_check`). It only removes hits. The
+  index and the eager linker, which reads the same index when a paragraph is
+  written, are untouched, so no link decision changes and no mesh needs its
+  index rebuilt. The ticket's first option, an index rebuilt under NFKD, would
+  also find a name written without its diacritics ("Aland" for Åland) and is
+  not limited by the 32 rows a label read keeps; it changes what every later
+  write links to and would need a measurement of its own. It is set aside
+  here, not refused.
+
+  The measurement, written before it is made. data/mesh-2wiki and
+  data/mesh-hotpotqa, the cached 1,000 questions of each, the typed
+  Constellation at the default top_k, k_seeds=1, the default (wide) anchors.
+  Three settings: `default`; `check`; `skip`, in which the instrument hands the
+  anchors no hit for a span the fold cuts and changes nothing else. Counted
+  per question with no model call (data/run_reports/phx1148/fold_ceiling.py,
+  which calls build_qa_jobs and _name_anchor_seeds directly): whether the
+  material holds the gold, a hash of the material, and the anchor seeds.
+
+  (M1) Under `check` the anchor seeds and the material differ from the
+  default's only on questions among the 13 and 29 the count found.
+  Contradicted on a mesh if any other question's seeds or material change.
+  (M2) On each mesh `check` loses the gold on no more questions than it gains
+  (losses ≤ gains against the default). Contradicted on a mesh otherwise. The
+  hits it drops name nodes of other names, so the expectation is that no
+  question loses the gold; a loss is reported question by question.
+  (M3) On each mesh `skip` loses the gold on at least one question whose
+  default material holds it. Contradicted on a mesh if it loses none.
+
+  Consequences, written first. If (M1) and (M2) are met on both meshes, the
+  check becomes retrieve()'s default in this change: runs record it, the pair
+  script refuses to pair runs with and without it, and the date is named
+  where the anchors' date is. If (M1) is contradicted, the check has a defect
+  to find before anything else is decided. If (M2) is contradicted on either
+  mesh, the check stays an option, off, and the default is unchanged. `skip`
+  is not built into retrieve() in any case: it cannot drop the 39 hits that
+  come through a cut label, and (M3) measures what it would cost. There is no
+  answer sitting: at most 13 and 29 questions can move, too few for a paired
+  test to tell a change from re-asking noise (PHX-1145 measured 23 to 35
+  questions moving between two askings of the same prompts).
+resolution: >
+  Measured 2026-12-02 (docs/etappes/anchor_fold_check.md), with no model
+  call, on the cached 1,000 questions of each mesh. Verdicts:
+  - (M1) met on both meshes: the check moves anchors and material only on
+    flagged questions (13 of 13 on 2Wiki, 27 of 29 on HotpotQA; on the other
+    two the dropped hit held no seat).
+  - (M2) met on 2Wiki (gold gained / lost 0 / 0, 673 against 673) and
+    contradicted on HotpotQA (0 / 1, 504 against 505).
+  - (M3) met on 2Wiki (skipping loses the gold on 14 questions and gains
+    none, 659 against 673) and contradicted on HotpotQA (it moves the gold on
+    none).
+  (M2) carries the decision: by the consequence written first, the check
+  stays an option, off: retrieve(name_anchor_fold_check=True),
+  DEFAULT_NAME_ANCHOR_FOLD_CHECK = False, no flag in the answer harness. The
+  default is unchanged and still carries the wrong hits; skipping is not
+  built. The index fold, which would drop them at their source, find names
+  written without their diacritics and lift the 32-row truncation behind cut
+  keys, is PHX-1149.
+  The one HotpotQA loss: the span "S", a fragment of "U.S." (PHX-1146),
+  finds Steve, serine and Sé under `s`, and the check drops Sé. With two hits
+  "S" is narrower than "York", so the eighth anchor seat goes to Steve
+  instead of York Minster, and the gold entity ("United States Senate
+  election in New York, 1994") falls from rank 49 to 64 in a 200-deep
+  Constellation. York Minster did not carry the gold: with seven anchors the
+  entity ranks 48th of 50, with only the three right anchors 14th, and adding
+  Steve alone pushes it out. The rule is applied as written.
+  After the review, in 071616a: the letter-keeping fold kept the spacing
+  modifier letters (the okina), which the index fold removes, so with the
+  check on "Hawaii" and "Hawaiʻi" would have parted; it now drops them. The
+  code had compared only labels sharing the span's index key and kept hits
+  with none, a narrowing of the registered rule; on both meshes the two rules
+  drop the same hits (13 and 34) on the same questions, and the code now
+  applies the registered one. A recount of all three settings with 071616a is
+  identical to the first on every question of both meshes.
+  Corrections to the description as committed in 4300b60:
+  - Él is a 2Wiki node, found by the "L" of "James L. Robinson". The "L" of
+    "H. L. Mencken" finds "Lot in Islam" and Lut ibn Haran, through their tag
+    "Lūṭ", on HotpotQA.
+  - "Mía" finds West Springfield, Massachusetts and MA, a prototype boat, not
+    the state.
+  - "the 39 hits that come through a cut label" counts questions. The hits
+    are 43: 12 on 2Wiki and 31 on HotpotQA.
+acceptance: >
+  The anchors and the label index are compared under one fold that keeps
+  letters outside a-z, or such spans are skipped, with the material counted on
+  both meshes against the current default; a null counts.
+relates_to:
+  - PHX-1147   # the wide default whose review found this
+  - PHX-1145   # raw spans: a span folded exactly as the label was
+  - PHX-1142   # the wide anchors, letters of any script
+  - PHX-1081   # narrowest label first: why a wrong single-node hit takes a seat
+  - PHX-1146   # fragment anchors, the default's other known defect
+  - PHX-1149   # the index fold this ticket set aside
+linked_scripts:
+  - data/run_reports/phx1148/phx1148_scope.py
+  - data/run_reports/phx1148/phx1148_scope_symmetric.py
+  - data/run_reports/phx1148/fold_ceiling.py
+  - data/run_reports/phx1148/verdicts.py
+linked_docs:
+  - docs/etappes/anchor_fold_check.md

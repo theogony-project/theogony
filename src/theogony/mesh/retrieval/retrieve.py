@@ -37,6 +37,7 @@ from theogony.mesh.retrieval.constellation import (
 )
 from theogony.mesh.retrieval.defaults import (
     DEFAULT_K_SEEDS,
+    DEFAULT_NAME_ANCHOR_FOLD_CHECK,
     DEFAULT_NAME_ANCHOR_MAX_SPAN,
     DEFAULT_NAME_ANCHOR_RAW_SPANS,
     DEFAULT_NAME_ANCHOR_UNICODE,
@@ -49,6 +50,7 @@ from theogony.mesh.retrieval.propagation import Propagator, in_degree
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.schemas import ConsolidatedNode
 from theogony.mesh.storage.edges import EdgeCSR, in_strength
+from theogony.mesh.storage.nodes import hit_names_span
 
 
 @dataclass
@@ -244,6 +246,7 @@ def _name_anchor_seeds(
     max_span: int = DEFAULT_NAME_ANCHOR_MAX_SPAN,
     unicode_tokens: bool = DEFAULT_NAME_ANCHOR_UNICODE,
     raw_spans: bool = DEFAULT_NAME_ANCHOR_RAW_SPANS,
+    fold_check: bool = DEFAULT_NAME_ANCHOR_FOLD_CHECK,
 ) -> dict[int, float]:
     """Seeds for entities the query names outright.
 
@@ -290,7 +293,14 @@ def _name_anchor_seeds(
     # 2000 ICC KnockOut Trophy" is asked as written, not as `the icc knockout
     # trophy`.
     #
-    # All three are on by default since PHX-1144's sitting on unseen questions
+    # `fold_check` (PHX-1148) keeps a hit only if the node carries a label equal
+    # to the span under a fold that keeps letters outside a-z. The label index
+    # folds with `_normalize_label`, which cuts them on both sides: the
+    # question's "Dụ" and the node "Łódź" are both `d`, "Land" in "TV Land"
+    # finds Åland, stored as `land`. The index and the eager linker that reads
+    # it on a write are untouched; the check only removes hits.
+    #
+    # The first three are on by default since PHX-1144's sitting on unseen questions
     # (PHX-1147; the measurement is in `defaults.py`). The narrow anchors are
     # `max_span=3, unicode_tokens=False, raw_spans=False`.
     pattern = r"[^\W\d_][\w'-]*" if unicode_tokens else r"[A-Za-z][A-Za-z'-]*"
@@ -348,6 +358,7 @@ def _name_anchor_seeds(
             for node_id in ids_by_span[span]
             if (node := hydrated.get(node_id)) is not None
             and not node.is_source_anchor
+            and (not fold_check or hit_names_span([node.description or "", *node.tags], span))
             and (index := csr.id_to_index.get(str(node.id))) is not None
         ]
         if indices:
@@ -408,6 +419,7 @@ def retrieve(
     name_anchor_max_span: int = DEFAULT_NAME_ANCHOR_MAX_SPAN,
     name_anchor_unicode: bool = DEFAULT_NAME_ANCHOR_UNICODE,
     name_anchor_raw_spans: bool = DEFAULT_NAME_ANCHOR_RAW_SPANS,
+    name_anchor_fold_check: bool = DEFAULT_NAME_ANCHOR_FOLD_CHECK,
     stable_ties: bool = DEFAULT_STABLE_TIES,
     query: str | None = None,
     csr: EdgeCSR | None = None,
@@ -512,6 +524,7 @@ def retrieve(
             max_span=name_anchor_max_span,
             unicode_tokens=name_anchor_unicode,
             raw_spans=name_anchor_raw_spans,
+            fold_check=name_anchor_fold_check,
         ).items():
             seeds[index] = max(seeds.get(index, 0.0), weight)
         timings["name_anchor_ms"] = (time.perf_counter() - t_anchor) * 1000.0
