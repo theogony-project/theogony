@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -99,7 +99,6 @@ class DeepSeekLLMProvider(LLMProvider):
     _EUR_PER_USD = 0.93
 
     def __init__(self, api_key: str, model_id: str = "deepseek-chat") -> None:
-        import httpx
         import openai
 
         self._model_id = model_id
@@ -107,12 +106,13 @@ class DeepSeekLLMProvider(LLMProvider):
         self._client = openai.AsyncOpenAI(
             api_key=api_key,
             base_url="https://api.deepseek.com/v1",
-            # openai 3.x types its `timeout` against httpx2 while still accepting
-            # any httpx-compatible Timeout at runtime (verified against openai
-            # 3.1.0 / httpx 0.28). Casting keeps the per-phase values — read=300s
-            # matters for long structured extraction calls — instead of collapsing
-            # them to a single float to satisfy whichever httpx the SDK pins today.
-            timeout=cast(Any, httpx.Timeout(connect=60.0, read=300.0, write=60.0, pool=60.0)),
+            # The SDK's own Timeout (an httpx2.Timeout under openai 3.x), not
+            # httpx's: httpx2 2.17.0, which CI resolved on 2026-12-01, refuses an
+            # httpx.Timeout at construction, and older httpx2 stored it whole as
+            # each phase. These are only the client's defaults: complete() sends
+            # its own timeout with every request (120 s, at least
+            # STRUCTURED_LLM_MIN_TIMEOUT_S for structured output).
+            timeout=openai.Timeout(connect=60.0, read=300.0, write=60.0, pool=60.0),
         )
 
     @property
