@@ -35,7 +35,7 @@ from theogony.mesh.retrieval.constellation import (
     ConstellationNode,
     assemble_constellation,
 )
-from theogony.mesh.retrieval.defaults import DEFAULT_K_SEEDS, DEFAULT_TOP_K
+from theogony.mesh.retrieval.defaults import DEFAULT_K_SEEDS, DEFAULT_STABLE_TIES, DEFAULT_TOP_K
 from theogony.mesh.retrieval.diversified import SeedCandidate, select_seeds
 from theogony.mesh.retrieval.frame_routing import build_frame_routed_csr
 from theogony.mesh.retrieval.propagation import Propagator, in_degree
@@ -379,6 +379,7 @@ def retrieve(
     name_anchors: bool = True,
     name_anchor_max_span: int = 3,
     name_anchor_unicode: bool = False,
+    stable_ties: bool = DEFAULT_STABLE_TIES,
     query: str | None = None,
     csr: EdgeCSR | None = None,
     propagator: Propagator | None = None,
@@ -530,6 +531,7 @@ def retrieve(
         operator=operator,
         query=query,
         frame_routed=frame_routed,
+        stable_ties=stable_ties,
     )
     timings["assemble_ms"] = (time.perf_counter() - t3) * 1000.0
 

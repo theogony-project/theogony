@@ -78,6 +78,13 @@ DEFAULT_DAMPING = 0.5
 # is on rather than a lever.
 DEFAULT_NAME_ANCHORS = True
 
+# Order nodes of equal activation by CSR position, so the entity ranking does not
+# depend on top_k. Off until measured in answers: on the meshes of the record ties
+# are the norm, and the stable order changes almost every measured prompt
+# (PHX-1141). On those meshes CSR position is creation order (sorted ULIDs), so
+# among tied nodes the older ranks first.
+DEFAULT_STABLE_TIES = False
+
 # Scale edges whose relation resolves to a Wikidata property. Off: see
 # `theogony.mesh.typed_edges` for the curve and for why it is not on yet
 # (PHX-1070).

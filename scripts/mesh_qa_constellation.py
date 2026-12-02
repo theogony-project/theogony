@@ -102,7 +102,7 @@ from theogony.mesh.eval.qa_mesh import (
     summarise_by_kind,
     unit_rows,
 )
-from theogony.mesh.retrieval.defaults import DEFAULT_K_SEEDS, DEFAULT_TOP_K
+from theogony.mesh.retrieval.defaults import DEFAULT_K_SEEDS, DEFAULT_STABLE_TIES, DEFAULT_TOP_K
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.seeds.wikidata5m.embedder import BGESmallEnEmbedder
 
@@ -116,6 +116,25 @@ def _subset(results: list[Any], kind: str) -> list[Any]:
 def _mean_em(rows: list[Any], arm: str) -> float:
     mine = [r.em for r in rows if r.arm == arm]
     return sum(mine) / len(mine) if mine else float("nan")
+
+
+def _retrieve_kwargs(args: argparse.Namespace) -> dict[str, Any]:
+    """The retrieval options a run passes on, for the answer path and for
+    --sizes-only alike. Until PHX-1141 --sizes-only built its own from --seeds
+    alone and measured the narrow anchors under the wide anchors' flags."""
+    kwargs: dict[str, Any] = {"k_seeds": args.seeds} if args.seeds is not None else {}
+    if args.name_anchor_span is not None:
+        kwargs["name_anchor_max_span"] = args.name_anchor_span
+    if args.name_anchor_unicode:
+        kwargs["name_anchor_unicode"] = True
+    if args.stable_ties is not None:
+        kwargs["stable_ties"] = args.stable_ties
+    return kwargs
+
+
+def _stable_ties(args: argparse.Namespace) -> bool:
+    """The tie order the run used, not the flag it was given."""
+    return DEFAULT_STABLE_TIES if args.stable_ties is None else bool(args.stable_ties)
 
 
 def _sizes_only(
@@ -132,7 +151,7 @@ def _sizes_only(
     arm reads, how often its material holds the answer, and the passage budget
     whose prompts read as much as the sources arm's (PHX-1131)."""
     runtime.rebuild_csr()
-    retrieve_kwargs = {"k_seeds": args.seeds} if args.seeds is not None else {}
+    retrieve_kwargs = _retrieve_kwargs(args)
     source_index = (
         SourceIndex.from_runtime(runtime)
         if any(base_arm(a) == "constellation_sources" for a in arms)
@@ -180,6 +199,10 @@ def _sizes_only(
         "top_k": args.top_k,
         "passage_k": args.passage_k,
         "long_passage_k": args.long_passage_k,
+        "k_seeds": args.seeds if args.seeds is not None else DEFAULT_K_SEEDS,
+        "name_anchor_span": args.name_anchor_span,
+        "name_anchor_unicode": args.name_anchor_unicode,
+        "stable_ties": _stable_ties(args),
         "arms": sizes,
     }
     if matched:
@@ -332,6 +355,13 @@ def main() -> None:
         action="store_true",
         help="read name-anchor words in any script, not only A-Z (PHX-1142)",
     )
+    ap.add_argument(
+        "--stable-ties",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="order entities of equal activation by CSR position, or not "
+        "(--no-stable-ties: torch.topk's order); default: the library's (PHX-1141)",
+    )
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument(
         "--spend-limit-usd",
@@ -395,17 +425,13 @@ def main() -> None:
     # A failed call scores as an empty answer, which the summary counts.
     llm = build_named_llm(settings, spend_limit_usd=args.spend_limit_usd)
     k_seeds = args.seeds if args.seeds is not None else DEFAULT_K_SEEDS
-    retrieve_kwargs: dict[str, Any] = {"k_seeds": args.seeds} if args.seeds is not None else {}
-    if args.name_anchor_span is not None:
-        retrieve_kwargs["name_anchor_max_span"] = args.name_anchor_span
-    if args.name_anchor_unicode:
-        retrieve_kwargs["name_anchor_unicode"] = True
+    retrieve_kwargs = _retrieve_kwargs(args)
     print(
         f"model={settings.llm.provider}/{settings.llm.model_id or '<default>'} mesh={args.root} "
         f"ticks={runtime.tick_count()} questions={len(questions)} arms={','.join(arms)} "
         f"top_k={args.top_k} passage_k={args.passage_k} "
         f"long_passage_k={args.long_passage_k} k_seeds={k_seeds} "
-        f"-> {len(questions) * len(arms)} calls"
+        f"stable_ties={_stable_ties(args)} -> {len(questions) * len(arms)} calls"
     )
     t = time.perf_counter()
     # One event loop for the preflight and the run; a stop ends the run with its
@@ -530,6 +556,7 @@ def main() -> None:
                     "k_seeds": k_seeds,
                     "name_anchor_span": args.name_anchor_span,
                     "name_anchor_unicode": args.name_anchor_unicode,
+                    "stable_ties": _stable_ties(args),
                     "seed": args.seed,
                     # who actually answered, per model (PHX-1123)
                     "answered_by": answered,
