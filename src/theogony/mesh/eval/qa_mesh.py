@@ -1074,6 +1074,23 @@ def pair_by_type_lines(
     return lines
 
 
+def recorded_name_anchors(run: Mapping[str, Any]) -> dict[str, Any]:
+    """The name anchors a run file or lengths file was retrieved with.
+
+    A file written before PHX-1147 names no anchors, or records ``None`` for an
+    unset span: those were the narrow anchors, spans of three, A-Z, the tokens
+    joined. Since PHX-1147 an unset flag means the wide ones, and a file records
+    the anchors it used, so two files from either side of 2026-12-01 differ here
+    even when no flag did.
+    """
+    span = run.get("name_anchor_span")
+    return {
+        "name_anchor_span": 3 if span is None else int(span),
+        "name_anchor_unicode": bool(run.get("name_anchor_unicode") or False),
+        "name_anchor_raw_spans": bool(run.get("name_anchor_raw_spans") or False),
+    }
+
+
 def results_from_run(
     run: Mapping[str, Any],
     *,

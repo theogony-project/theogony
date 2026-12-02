@@ -22,6 +22,9 @@ from theogony.mesh.retrieval.defaults import (
     DEFAULT_ANN_LIMIT,
     DEFAULT_K_SEEDS,
     DEFAULT_MMR_LAMBDA,
+    DEFAULT_NAME_ANCHOR_MAX_SPAN,
+    DEFAULT_NAME_ANCHOR_RAW_SPANS,
+    DEFAULT_NAME_ANCHOR_UNICODE,
     DEFAULT_NAME_ANCHORS,
     DEFAULT_PPR_ALPHA,
     DEFAULT_PPR_ITERS,
@@ -47,6 +50,10 @@ def test_the_constants_hold_their_measured_values() -> None:
     assert DEFAULT_PPR_ALPHA == 0.15
     assert DEFAULT_PPR_ITERS == 12, "PHX-1034 chose PPR as the default operator"
     assert DEFAULT_NAME_ANCHORS is True, "PHX-1068: +17 points of recall for 8 ms"
+    wide = "PHX-1144: eight expectations on unseen questions, all met; PHX-1147 set it"
+    assert DEFAULT_NAME_ANCHOR_MAX_SPAN == 14, wide
+    assert DEFAULT_NAME_ANCHOR_UNICODE is True, wide
+    assert DEFAULT_NAME_ANCHOR_RAW_SPANS is True, wide
     assert DEFAULT_TYPED_EDGE_BOOST == 1.0, "PHX-1070: measured, deliberately off"
 
 
@@ -59,6 +66,9 @@ def test_retrieve_actually_uses_them() -> None:
     assert _default(retrieve, "ppr_alpha") == DEFAULT_PPR_ALPHA
     assert _default(retrieve, "ppr_iters") == DEFAULT_PPR_ITERS
     assert _default(retrieve, "name_anchors") is DEFAULT_NAME_ANCHORS
+    assert _default(retrieve, "name_anchor_max_span") == DEFAULT_NAME_ANCHOR_MAX_SPAN
+    assert _default(retrieve, "name_anchor_unicode") is DEFAULT_NAME_ANCHOR_UNICODE
+    assert _default(retrieve, "name_anchor_raw_spans") is DEFAULT_NAME_ANCHOR_RAW_SPANS
     assert _default(retrieve, "typed_edge_boost") == DEFAULT_TYPED_EDGE_BOOST
 
 

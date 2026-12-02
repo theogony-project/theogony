@@ -209,7 +209,9 @@ def test_raw_spans_fold_punctuation_as_the_label_index_does(mesh_runtime: MeshRu
     csr = _csr(mesh_runtime, [film, drama, other])
     question = "Which film came out first, O.K. Connery or To Mary – With Love?"
 
-    joined = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6, unicode_tokens=True)
+    joined = _name_anchor_seeds(
+        mesh_runtime, question, csr, max_span=6, unicode_tokens=True, raw_spans=False
+    )
     raw = _name_anchor_seeds(
         mesh_runtime, question, csr, max_span=6, unicode_tokens=True, raw_spans=True
     )
@@ -239,13 +241,14 @@ def test_raw_spans_reach_retrieve_and_the_harness() -> None:
 
     from theogony.mesh.retrieval.retrieve import retrieve
 
-    assert inspect.signature(retrieve).parameters["name_anchor_raw_spans"].default is False
+    # On by default since PHX-1147.
+    assert inspect.signature(retrieve).parameters["name_anchor_raw_spans"].default is True
     assert "raw_spans=name_anchor_raw_spans" in inspect.getsource(retrieve)
     script = Path(__file__).resolve().parents[2] / "scripts" / "mesh_qa_constellation.py"
     source = script.read_text(encoding="utf-8")
     assert '"--name-anchor-raw-spans"' in source
-    assert 'kwargs["name_anchor_raw_spans"] = True' in source
-    assert source.count('"name_anchor_raw_spans": args.name_anchor_raw_spans,') == 2
+    assert 'kwargs["name_anchor_raw_spans"] = args.name_anchor_raw_spans' in source
+    assert source.count("**_name_anchors(args),") == 3  # two run files and the lengths file
 
 
 def test_raw_spans_keep_digits_and_one_space(mesh_runtime: MeshRuntime) -> None:
@@ -261,7 +264,7 @@ def test_raw_spans_keep_digits_and_one_space(mesh_runtime: MeshRuntime) -> None:
     csr = _csr(mesh_runtime, [trophy, other])
     question = "Who won The 2000 ICC  KnockOut Trophy?"
 
-    joined = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6)
+    joined = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6, raw_spans=False)
     raw = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6, raw_spans=True)
 
     assert csr.id_to_index[trophy] not in joined

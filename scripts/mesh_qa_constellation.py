@@ -99,10 +99,18 @@ from theogony.mesh.eval.qa_mesh import (
     paragraph_of,
     passage_length_curve,
     prompt_sizes,
+    recorded_name_anchors,
     summarise_by_kind,
     unit_rows,
 )
-from theogony.mesh.retrieval.defaults import DEFAULT_K_SEEDS, DEFAULT_STABLE_TIES, DEFAULT_TOP_K
+from theogony.mesh.retrieval.defaults import (
+    DEFAULT_K_SEEDS,
+    DEFAULT_NAME_ANCHOR_MAX_SPAN,
+    DEFAULT_NAME_ANCHOR_RAW_SPANS,
+    DEFAULT_NAME_ANCHOR_UNICODE,
+    DEFAULT_STABLE_TIES,
+    DEFAULT_TOP_K,
+)
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 from theogony.mesh.seeds.wikidata5m.embedder import BGESmallEnEmbedder
 
@@ -125,13 +133,35 @@ def _retrieve_kwargs(args: argparse.Namespace) -> dict[str, Any]:
     kwargs: dict[str, Any] = {"k_seeds": args.seeds} if args.seeds is not None else {}
     if args.name_anchor_span is not None:
         kwargs["name_anchor_max_span"] = args.name_anchor_span
-    if args.name_anchor_unicode:
-        kwargs["name_anchor_unicode"] = True
-    if args.name_anchor_raw_spans:
-        kwargs["name_anchor_raw_spans"] = True
+    if args.name_anchor_unicode is not None:
+        kwargs["name_anchor_unicode"] = args.name_anchor_unicode
+    if args.name_anchor_raw_spans is not None:
+        kwargs["name_anchor_raw_spans"] = args.name_anchor_raw_spans
     if args.stable_ties is not None:
         kwargs["stable_ties"] = args.stable_ties
     return kwargs
+
+
+def _name_anchors(args: argparse.Namespace) -> dict[str, Any]:
+    """The name anchors the run used, not the flags it was given. Until PHX-1147
+    an unset flag meant the narrow anchors; since then it means the wide ones."""
+    return {
+        "name_anchor_span": (
+            DEFAULT_NAME_ANCHOR_MAX_SPAN
+            if args.name_anchor_span is None
+            else int(args.name_anchor_span)
+        ),
+        "name_anchor_unicode": (
+            DEFAULT_NAME_ANCHOR_UNICODE
+            if args.name_anchor_unicode is None
+            else bool(args.name_anchor_unicode)
+        ),
+        "name_anchor_raw_spans": (
+            DEFAULT_NAME_ANCHOR_RAW_SPANS
+            if args.name_anchor_raw_spans is None
+            else bool(args.name_anchor_raw_spans)
+        ),
+    }
 
 
 def _stable_ties(args: argparse.Namespace) -> bool:
@@ -202,9 +232,7 @@ def _sizes_only(
         "passage_k": args.passage_k,
         "long_passage_k": args.long_passage_k,
         "k_seeds": args.seeds if args.seeds is not None else DEFAULT_K_SEEDS,
-        "name_anchor_span": args.name_anchor_span,
-        "name_anchor_unicode": args.name_anchor_unicode,
-        "name_anchor_raw_spans": args.name_anchor_raw_spans,
+        **_name_anchors(args),
         "stable_ties": _stable_ties(args),
         "arms": sizes,
     }
@@ -244,6 +272,7 @@ def _sizes_only(
                     "questions": len(questions),
                     "seed": args.seed,
                     "top_k": args.top_k,
+                    **_name_anchors(args),
                     "material_chars": lengths,
                 },
                 indent=1,
@@ -290,6 +319,14 @@ def _load_targets(args: argparse.Namespace) -> dict[str, int] | None:
                 f"{args.length_targets}: {key} is {data.get(key)!r}, this run's is "
                 f"{getattr(args, key)!r}"
             )
+    # A lengths file written before PHX-1147 does not say which anchors made its
+    # material; those files were written with the narrow ones.
+    theirs = recorded_name_anchors(data)
+    if theirs != _name_anchors(args):
+        raise SystemExit(
+            f"{args.length_targets}: its material was retrieved with the name anchors "
+            f"{theirs}, this run's are {_name_anchors(args)}"
+        )
     by_arm = data["material_chars"]
     if args.length_arm not in by_arm:
         raise SystemExit(f"{args.length_targets} holds no lengths for {args.length_arm!r}")
@@ -351,18 +388,24 @@ def main() -> None:
         "--name-anchor-span",
         type=int,
         default=None,
-        help="longest capitalised span looked up as a name (default 3; PHX-1142)",
+        help="longest capitalised span looked up as a name (default: the library's, 14 "
+        "since PHX-1147; the narrow anchors are 3; PHX-1142)",
     )
     ap.add_argument(
         "--name-anchor-unicode",
-        action="store_true",
-        help="read name-anchor words in any script, not only A-Z (PHX-1142)",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="read name-anchor words in any script, or only A-Z (--no-name-anchor-unicode); "
+        "default: the library's, any script since PHX-1147 (PHX-1142)",
     )
     ap.add_argument(
         "--name-anchor-raw-spans",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=None,
         help="look name-anchor spans up as the question wrote them, so the label index "
-        "folds their punctuation as it folded the labels' (PHX-1145)",
+        "folds their punctuation as it folded the labels', or join the tokens "
+        "(--no-name-anchor-raw-spans); default: the library's, raw since PHX-1147 "
+        "(PHX-1145)",
     )
     ap.add_argument(
         "--stable-ties",
@@ -440,7 +483,9 @@ def main() -> None:
         f"ticks={runtime.tick_count()} questions={len(questions)} arms={','.join(arms)} "
         f"top_k={args.top_k} passage_k={args.passage_k} "
         f"long_passage_k={args.long_passage_k} k_seeds={k_seeds} "
-        f"stable_ties={_stable_ties(args)} -> {len(questions) * len(arms)} calls"
+        f"stable_ties={_stable_ties(args)} "
+        + " ".join(f"{k}={v}" for k, v in _name_anchors(args).items())
+        + f" -> {len(questions) * len(arms)} calls"
     )
     t = time.perf_counter()
     # One event loop for the preflight and the run; a stop ends the run with its
@@ -563,9 +608,7 @@ def main() -> None:
                     "length_arm": args.length_arm if targets else None,
                     "matched_depth": args.matched_depth if targets else None,
                     "k_seeds": k_seeds,
-                    "name_anchor_span": args.name_anchor_span,
-                    "name_anchor_unicode": args.name_anchor_unicode,
-                    "name_anchor_raw_spans": args.name_anchor_raw_spans,
+                    **_name_anchors(args),
                     "stable_ties": _stable_ties(args),
                     "seed": args.seed,
                     # who actually answered, per model (PHX-1123)

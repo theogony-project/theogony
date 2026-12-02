@@ -192,9 +192,9 @@ def test_the_propagator_is_kept_for_the_cached_csr_and_rebuilt_after_a_write(mes
 
 
 def test_name_anchors_can_read_long_names_and_any_script(mesh_runtime) -> None:
-    """PHX-1142: the defaults read ASCII words and spans of up to three; the
-    options read longer names and letters of any script, and leave the
-    default path as it was."""
+    """PHX-1142: the narrow anchors read ASCII words and spans of up to three;
+    the options read longer names and letters of any script. Since PHX-1147
+    the options are the default."""
     from theogony.mesh.retrieval.retrieve import _name_anchor_seeds
 
     now = datetime.now(UTC)
@@ -208,8 +208,14 @@ def test_name_anchors_can_read_long_names_and_any_script(mesh_runtime) -> None:
     )
     csr = mesh_runtime.rebuild_csr(force=True)
     question = "Who was born later, Holm Jølsen or the star of Pirates Of The Sky?"
+    narrow = _name_anchor_seeds(
+        mesh_runtime, question, csr, max_span=3, unicode_tokens=False, raw_spans=False
+    )
+    wide = _name_anchor_seeds(
+        mesh_runtime, question, csr, max_span=6, unicode_tokens=True, raw_spans=False
+    )
     default = _name_anchor_seeds(mesh_runtime, question, csr)
-    wide = _name_anchor_seeds(mesh_runtime, question, csr, max_span=6, unicode_tokens=True)
     p, h = csr.id_to_index[str(pirates.id)], csr.id_to_index[str(holm.id)]
-    assert p not in default and h not in default
+    assert p not in narrow and h not in narrow
     assert p in wide and h in wide
+    assert p in default and h in default
