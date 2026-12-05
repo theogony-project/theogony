@@ -116,6 +116,10 @@ class QAAnswerResult:
     material_chars: int | None = None
     #: Entities the matched arm showed (PHX-1134); None on every other arm.
     entities_shown: int | None = None
+    #: sha256 of the system prompt and the prompt the reader was handed
+    #: (`qa_mesh.prompt_sha256`), so two runs can be shown to have asked the
+    #: same thing; None on rows written before PHX-1150.
+    prompt_sha256: str | None = None
 
 
 def build_context(passages: list[QAPassage], indices: list[int], *, top_k: int) -> str:
