@@ -65,6 +65,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -561,6 +562,9 @@ def main() -> None:
         except ValueError as exc:
             raise SystemExit(f"{args.answers_from}: {exc}") from exc
         reader = {k: v for k, v in header.items() if k != "kind"}
+        # which answers were scored, so two files of one pass are told apart
+        reader["answers_file"] = str(args.answers_from)
+        reader["answers_sha256"] = hashlib.sha256(args.answers_from.read_bytes()).hexdigest()
         named = str(header["model"])
         model_label = f"{header.get('engine') or 'reader'}/{named}"
         print(f"model={model_label} {settings_line} -> answers from {args.answers_from}, no call")

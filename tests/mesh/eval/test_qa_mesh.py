@@ -1220,3 +1220,88 @@ def test_a_run_file_row_carries_its_prompt_hash_back() -> None:
         ]
     }  # fmt: skip
     assert [r.prompt_sha256 for r in results_from_run(run)] == ["f00", None]
+
+
+def _jobs_rows(n: int) -> list[dict]:
+    return [
+        {"qid": f"q{i}", "arm": "passages", "system": "s", "prompt": f"p{i}",
+         "sha256": prompt_sha256("s", f"p{i}")}
+        for i in range(n)
+    ]  # fmt: skip
+
+
+def test_the_reader_answers_in_any_order_and_writes_the_files_order(tmp_path) -> None:
+    reader = _reader_module()
+    jobs = _jobs_rows(6)
+    asked: list[str] = []
+
+    def answer_one(job):  # type: ignore[no-untyped-def]
+        asked.append(job["qid"])
+        return f" answer to {job['prompt']} ", "stop", len(job["prompt"])
+
+    order = [3, 0, 5, 1, 4, 2]
+    rows = reader.run_pass(jobs, order, answer_one, tmp_path / "x.partial", "L4 | t | tf")  # type: ignore[attr-defined]
+    assert asked == [f"q{i}" for i in order], "answered in the order given"
+    assert [r["qid"] for r in rows] == [f"q{i}" for i in range(6)], "written in the file's order"
+    assert [r["answer"] for r in rows] == [f"answer to p{i}" for i in range(6)]
+    assert {r["env"] for r in rows} == {"L4 | t | tf"}
+
+
+def test_a_cut_off_pass_resumes_without_answering_again(tmp_path) -> None:
+    reader = _reader_module()
+    jobs = _jobs_rows(5)
+    partial = tmp_path / "x.partial"
+    kept = [
+        {"i": i, "qid": f"q{i}", "arm": "passages", "sha256": jobs[i]["sha256"],
+         "answer": f"kept {i}", "finish_reason": "stop", "prompt_tokens": 1, "env": "L4"}
+        for i in (0, 1)
+    ]  # fmt: skip
+    partial.write_text(
+        "\n".join(json.dumps(r) for r in kept) + '\n{"i": 2, "qid": "q2", "ar', encoding="utf-8"
+    )  # a disconnect cut the third line
+    asked: list[int] = []
+
+    def answer_one(job):  # type: ignore[no-untyped-def]
+        asked.append(int(job["qid"][1:]))
+        return "new", "stop", 1
+
+    rows = reader.run_pass(jobs, list(range(5)), answer_one, partial, "L4")  # type: ignore[attr-defined]
+    assert asked == [2, 3, 4], "the torn row is answered again, the kept ones are not"
+    assert [r["answer"] for r in rows] == ["kept 0", "kept 1", "new", "new", "new"]
+    partial.write_text(json.dumps({**kept[0], "sha256": "other"}) + "\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="answers another prompt"):
+        reader.read_partial(partial, jobs)  # type: ignore[attr-defined]
+
+
+def test_the_pairing_refuses_runs_of_two_readers_or_two_gpus(tmp_path, monkeypatch) -> None:
+    import importlib.util as iu
+    import sys
+
+    spec = iu.spec_from_file_location(
+        "pair_runs_phx1150",
+        Path(__file__).resolve().parents[3] / "scripts" / "mesh_qa_pair_runs.py",
+    )
+    assert spec is not None and spec.loader is not None
+    pairing = iu.module_from_spec(spec)
+    spec.loader.exec_module(pairing)
+    reader = {"model": "Qwen/Qwen2.5-7B-Instruct", "revision": "abc", "engine": "transformers",
+              "engine_version": "5.5.4", "torch": "2.11", "gpu": "NVIDIA L4",
+              "envs": ["NVIDIA L4 | torch 2.11 | transformers 5.5.4"], "decoding": "argmax",
+              "temperature": 0.0, "max_tokens": 48}  # fmt: skip
+
+    def run_file(name, reader_block):  # type: ignore[no-untyped-def]
+        path = _run_file(tmp_path / name, answered_by={"Qwen/Qwen2.5-7B-Instruct": 1})
+        run = json.loads(path.read_text(encoding="utf-8"))
+        run["model"] = "transformers/Qwen/Qwen2.5-7B-Instruct"
+        run["reader"] = reader_block
+        path.write_text(json.dumps(run), encoding="utf-8")
+        return path
+
+    a = run_file("a.json", reader)
+    same = run_file("b.json", dict(reader))
+    other_gpu = run_file("c.json", {**reader, "gpu": "NVIDIA A100-SXM4-40GB"})
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(a), "--b", str(same)])
+    pairing.main()
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(a), "--b", str(other_gpu)])
+    with pytest.raises(SystemExit, match="readers differ"):
+        pairing.main()

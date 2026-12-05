@@ -102,6 +102,22 @@ def main() -> None:
             "PHX-1125); behind the name the model may differ between the runs",
             file=sys.stderr,
         )
+    # A reader outside the project (PHX-1150) is deterministic only on one GPU
+    # with one set of libraries; its noise floor was measured under them, and a
+    # pair across them would lay their difference on the material.
+    readers = [run.get("reader") for run in (a, b)]
+    if any(readers):
+        if not all(readers):
+            sys.exit("one run was answered by a reader outside the project and one was not")
+        keys = (
+            "model", "revision", "engine", "engine_version", "torch", "gpu", "envs",
+            "decoding", "temperature", "max_tokens",
+        )  # fmt: skip
+        first, second = (dict(r or {}) for r in readers)
+        differ = {k: (first.get(k), second.get(k)) for k in keys}
+        differ = {k: v for k, v in differ.items() if v[0] != v[1]}
+        if differ:
+            sys.exit(f"the two runs' readers differ: {differ}; not one reader")
     qids_a, qids_b = ({x["qid"] for x in run["answers"]} for run in (a, b))
     if qids_a != qids_b:
         sys.exit(
