@@ -23,6 +23,7 @@ measured.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -46,6 +47,11 @@ JOBS_SHA256 = {
     "hotpotqa": "fdc640e23c6c376b870bc8149c6e631a5a6310e07bf4236a891e506609e49dce",
 }
 DEEPSEEK = "deepseek/deepseek-chat"
+# Pass D's run files, committed before A or B was scored (PHX-1150.yaml).
+DEEPSEEK_RUN_SHA256 = {
+    "2wiki": "90ad08d6804b3d1eb8ed393d8a091a8fb5892117ee40be8f45730a68f5dc23ed",
+    "hotpotqa": "ef8834a7f0c3a0ff5a98a2f9d95dfa33a00f0c409c3ca49a71617b671b4aef38",
+}
 # The registered bounds.
 R1_MOST_MOVED = 5  # questions per arm whose exact match may differ between A and B
 R2_P = 0.01
@@ -313,7 +319,12 @@ def main() -> None:
     for tag, dataset in DATASETS.items():
         a = _load(args.runs / f"{tag}_1000_phx1150_open_A.json")
         b = _load(args.runs / f"{tag}_1000_phx1150_open_B.json")
-        d = _load(args.runs / f"{tag}_1000_phx1150_deepseek.json")
+        d_path = args.runs / f"{tag}_1000_phx1150_deepseek.json"
+        d = _load(d_path)
+        if d is not None:
+            got = hashlib.sha256(d_path.read_bytes()).hexdigest()
+            if got != DEEPSEEK_RUN_SHA256[tag]:
+                sys.exit(f"{d_path}: sha256 {got} is not the committed pass D's")
         if a is None or b is None:
             sys.exit(f"{tag}: pass A or B of the open reader is missing under {args.runs}")
         if d is None and not args.no_deepseek:

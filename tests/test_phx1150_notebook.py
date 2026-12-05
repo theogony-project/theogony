@@ -82,6 +82,8 @@ def test_the_verdicts_judge_by_the_registered_bounds() -> None:
     assert verdicts.ARMS == ("closed_book", "passages", "vector_only", "constellation_typed")
     assert "closed_book, passages, vector_only and constellation_typed" in REGISTRATION
     assert "3 USD per dataset" in REGISTRATION
+    for tag, digest in verdicts.DEEPSEEK_RUN_SHA256.items():
+        assert f"{tag}_1000_phx1150_deepseek.json, sha256 {digest}" in REGISTRATION, tag
 
 
 def _rows(

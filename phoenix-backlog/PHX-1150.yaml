@@ -112,9 +112,14 @@ description: >
   The DeepSeek pass needs a balance. If it cannot be paid for, (R3) is not
   measured, and the resolution says so.
 remaining: >
-  The sitting. Pass D through the harness on the laptop, its run files'
-  sha256 committed; passes A and B on a Colab GPU
-  (notebooks/phx1150_open_reader.ipynb, run by a human who opens it); the
+  Pass D was made on 2026-12-05 from eeda2b7: 4,000 answers per dataset,
+  none failed, all served by deepseek-flash, 0.25 USD each. Its run files,
+  data/run_reports/qa_constellation/2wiki_1000_phx1150_deepseek.json, sha256
+  90ad08d6804b3d1eb8ed393d8a091a8fb5892117ee40be8f45730a68f5dc23ed, and
+  hotpotqa_1000_phx1150_deepseek.json, sha256
+  ef8834a7f0c3a0ff5a98a2f9d95dfa33a00f0c409c3ca49a71617b671b4aef38, are
+  committed here before A or B is scored. Left: passes A and B on a Colab GPU
+  (notebooks/phx1150_open_reader.ipynb, run by a human who opens it), the
   scoring with --answers-from, the verdicts by notebooks/phx1150_verdicts.py,
   and an etappe.
 acceptance: >
