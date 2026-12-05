@@ -229,3 +229,36 @@ def test_the_deepseek_pass_counts_its_failed_calls_and_names_one_model() -> None
         verdicts.check_deepseek("D", {**run, "answered_by": {"claude-sonnet": 4000}})
     with pytest.raises(SystemExit, match="more than one model"):
         verdicts.check_deepseek("D", {**run, "served_by_answer": {"a": 1, "b": 1}})
+
+
+def _notebook_function(name: str) -> Any:
+    """A function the notebook defines, compiled on its own (it uses only `print`)."""
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    for cell in nb["cells"]:
+        if cell["cell_type"] != "code":
+            continue
+        for node in ast.parse("".join(cell["source"])).body:
+            if isinstance(node, ast.FunctionDef) and node.name == name:
+                scope: dict[str, Any] = {}
+                exec(compile(ast.Module([node], []), str(NOTEBOOK), "exec"), scope)
+                return scope[name]
+    raise AssertionError(f"the notebook defines no {name}()")
+
+
+def test_the_notebook_cuts_a_torn_row_before_the_reader_resumes(tmp_path: Path) -> None:
+    whole_lines = _notebook_function("whole_lines")
+    row = json.dumps({"i": 0, "answer": "Zürich", "env": "L4"}, ensure_ascii=False) + "\n"
+    kept = tmp_path / "a.partial"
+    kept.write_text(row * 2, encoding="utf-8")
+    whole_lines(kept)
+    assert kept.read_text(encoding="utf-8") == row * 2, "whole rows are left alone"
+    # torn inside the "ü", so the tail is not even UTF-8
+    torn = tmp_path / "b.partial"
+    blob = (row * 2).encode("utf-8")
+    torn.write_bytes(blob + blob[: blob.index("ü".encode()) + 1])
+    whole_lines(torn)
+    assert torn.read_text(encoding="utf-8") == row * 2
+    only = tmp_path / "c.partial"
+    only.write_bytes(b'{"i": 0, "ans')
+    whole_lines(only)
+    assert only.read_bytes() == b"", "a file of one torn row is emptied and answered again"
