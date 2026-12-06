@@ -2,8 +2,9 @@
 """PHX-1150: answer exported prompts with a pinned open-weights model, greedy, one at a time.
 
     python notebooks/phx1150_reader.py --jobs qa_jobs_2wikimultihopqa.jsonl.gz \
-        --out 2wikimultihopqa_A.jsonl.gz --model Qwen/Qwen2.5-7B-Instruct \
-        --revision a09a35458c702b33eeacc393d103063234e8bc28 [--order-seed 1150] [--label A]
+        --out 2wikimultihopqa_A.jsonl.gz --model Qwen/Qwen2.5-3B-Instruct \
+        --revision aa8e72537993ba99e69dfaafa59ed015b17504d1 --dtype float16 \
+        [--order-seed 1150] [--label A]
 
 Reads a file `scripts/mesh_qa_constellation.py --export-jobs` wrote and answers
 every prompt once. It writes each answer beside its prompt's hash.
@@ -24,6 +25,10 @@ How each prompt is answered:
   penalty of 1.05, never applies.
 - **At most 48 answer tokens**, the harness's max_output_tokens. Decoding stops
   at the model's end tokens.
+- **In the precision `--dtype` names.** A T4 has no bfloat16, so a model there
+  runs in float16. A float16 overflow gives non-finite logits, and argmax over
+  them picks a token anyway. The reader therefore stops at the first
+  non-finite logit, rather than writing what the overflow chose.
 
 Every answer is appended to a partial file as it is made. A pass that was cut
 off resumes where it stopped, and the answers it already has are not redone.
@@ -179,6 +184,12 @@ def main() -> None:
     ap.add_argument("--order-seed", type=int, default=None, help="shuffle the order of answering")
     ap.add_argument("--label", default="", help="the pass's name in the sitting, e.g. A or B")
     ap.add_argument("--max-tokens", type=int, default=48, help="the harness's max_output_tokens")
+    ap.add_argument(
+        "--dtype",
+        required=True,
+        choices=("bfloat16", "float16", "float32"),
+        help="the precision the model runs in; a T4 has no bfloat16",
+    )
     ap.add_argument("--device", default="cuda", help="cpu or mps only to try the reader locally")
     ap.add_argument("--limit", type=int, default=0, help="first N prompts only, to try the reader")
     args = ap.parse_args()
@@ -206,14 +217,15 @@ def main() -> None:
     tokenizer = AutoTokenizer.from_pretrained(args.model, revision=args.revision)
     # transformers 4.56 renamed `torch_dtype` to `dtype`; the check below catches
     # a load in any other precision.
+    dtype = getattr(torch, args.dtype)
     major, minor = (int(x) for x in transformers.__version__.split(".")[:2])
     dtype_kw = "dtype" if (major, minor) >= (4, 56) else "torch_dtype"
     model = AutoModelForCausalLM.from_pretrained(
-        args.model, revision=args.revision, **{dtype_kw: torch.bfloat16}
+        args.model, revision=args.revision, **{dtype_kw: dtype}
     ).to(device)
     model.eval()
-    if next(model.parameters()).dtype != torch.bfloat16:
-        raise SystemExit(f"the model loaded as {next(model.parameters()).dtype}, not bfloat16")
+    if next(model.parameters()).dtype != dtype:
+        raise SystemExit(f"the model loaded as {next(model.parameters()).dtype}, not {dtype}")
     eos = model.generation_config.eos_token_id
     eos_ids = {int(e) for e in (eos if isinstance(eos, list) else [eos])}
     eos_ids.add(int(tokenizer.eos_token_id))
@@ -238,7 +250,13 @@ def main() -> None:
         with torch.inference_mode():
             out = model(input_ids=ids, use_cache=True, **keep)
             for _ in range(args.max_tokens):
-                nxt = int(torch.argmax(out.logits[0, -1]).item())
+                last = out.logits[0, -1]
+                if not bool(torch.isfinite(last).all()):
+                    raise SystemExit(
+                        f"{job['qid']} {job['arm']}: non-finite logits in {args.dtype} after "
+                        f"{len(tokens)} answer tokens; the answers so far are kept"
+                    )
+                nxt = int(torch.argmax(last).item())
                 if nxt in eos_ids:
                     finish = "stop"
                     break
@@ -272,7 +290,8 @@ def main() -> None:
         "revision": args.revision,
         "engine": "transformers",
         "engine_version": transformers.__version__,
-        "decoding": "argmax, one prompt at a time, bfloat16, no sampling configuration",
+        "decoding": "argmax, one prompt at a time, no sampling configuration",
+        "dtype": args.dtype,
         "torch": torch.__version__,
         "cuda": torch.version.cuda,
         "device": device,

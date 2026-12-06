@@ -1148,7 +1148,7 @@ def _two_arm_jobs(tmp_path):  # type: ignore[no-untyped-def]
 
 
 def _answers(jobs, *, answer="George V of Hanover", **change):  # type: ignore[no-untyped-def]
-    header = {"kind": ANSWERS_KIND, "model": "Qwen/Qwen2.5-7B-Instruct", "revision": "abc"}
+    header = {"kind": ANSWERS_KIND, "model": "Qwen/Qwen2.5-3B-Instruct", "revision": "abc"}
     rows = [
         {"qid": j.result.qid, "arm": j.result.arm, "sha256": j.result.prompt_sha256,
          "answer": f" {answer} "}
@@ -1191,7 +1191,7 @@ def test_a_readers_answers_are_scored_against_the_rebuilt_prompts(tmp_path) -> N
         ("constellation_typed", "George V of Hanover", 1.0),
     ]
     assert {(r.model, r.served_model) for r in results} == {
-        ("Qwen/Qwen2.5-7B-Instruct", "Qwen/Qwen2.5-7B-Instruct@abc")
+        ("Qwen/Qwen2.5-3B-Instruct", "Qwen/Qwen2.5-3B-Instruct@abc")
     }
     assert all(r.prompt_sha256 for r in results)
 
@@ -1284,15 +1284,15 @@ def test_the_pairing_refuses_runs_of_two_readers_or_two_gpus(tmp_path, monkeypat
     assert spec is not None and spec.loader is not None
     pairing = iu.module_from_spec(spec)
     spec.loader.exec_module(pairing)
-    reader = {"model": "Qwen/Qwen2.5-7B-Instruct", "revision": "abc", "engine": "transformers",
+    reader = {"model": "Qwen/Qwen2.5-3B-Instruct", "revision": "abc", "engine": "transformers",
               "engine_version": "5.5.4", "torch": "2.11", "gpu": "NVIDIA L4",
               "envs": ["NVIDIA L4 | torch 2.11 | transformers 5.5.4"], "decoding": "argmax",
               "temperature": 0.0, "max_tokens": 48}  # fmt: skip
 
     def run_file(name, reader_block):  # type: ignore[no-untyped-def]
-        path = _run_file(tmp_path / name, answered_by={"Qwen/Qwen2.5-7B-Instruct": 1})
+        path = _run_file(tmp_path / name, answered_by={"Qwen/Qwen2.5-3B-Instruct": 1})
         run = json.loads(path.read_text(encoding="utf-8"))
-        run["model"] = "transformers/Qwen/Qwen2.5-7B-Instruct"
+        run["model"] = "transformers/Qwen/Qwen2.5-3B-Instruct"
         run["reader"] = reader_block
         path.write_text(json.dumps(run), encoding="utf-8")
         return path

@@ -110,7 +110,7 @@ def main() -> None:
         if not all(readers):
             sys.exit("one run was answered by a reader outside the project and one was not")
         keys = (
-            "model", "revision", "engine", "engine_version", "torch", "gpu", "envs",
+            "model", "revision", "dtype", "engine", "engine_version", "torch", "gpu", "envs",
             "decoding", "temperature", "max_tokens",
         )  # fmt: skip
         first, second = (dict(r or {}) for r in readers)
