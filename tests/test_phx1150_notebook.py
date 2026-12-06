@@ -57,9 +57,14 @@ def test_the_notebook_runs_the_registered_reader_on_the_registered_prompts() -> 
         "the verdicts, or leave the reader as it was"
     )
     assert f"notebooks/phx1150_reader.py, sha256 {reader}" in REGISTRATION
-    assert config["MODEL"] == verdicts.MODEL == "Qwen/Qwen2.5-7B-Instruct"
+    assert config["MODEL"] == verdicts.MODEL == "Qwen/Qwen2.5-3B-Instruct"
     assert config["MODEL"] in REGISTRATION
-    assert config["REVISION"] == verdicts.REVISION and config["REVISION"] in REGISTRATION
+    assert (
+        config["DTYPE"] == verdicts.DTYPE == "float16" and "It answers in float16" in REGISTRATION
+    )
+    assert config["REVISION"] == verdicts.REVISION == "aa8e72537993ba99e69dfaafa59ed015b17504d1"
+    # the current sentence, not the superseded revision the amendment quotes
+    assert f"{config['MODEL']} at revision {config['REVISION']}" in REGISTRATION
     assert config["PASSES"] == verdicts.ORDER_SEEDS == {"A": None, "B": 1150}
     assert "seed 1150" in REGISTRATION
     assert config["JOBS_SHA256"] == verdicts.JOBS_SHA256
@@ -202,6 +207,7 @@ def _registered_pass(label: str) -> dict[str, Any]:
             "order_seed": verdicts.ORDER_SEEDS[label],
             "jobs_sha256": verdicts.JOBS_SHA256["hotpotqa"],
             "reader_sha256": verdicts.READER_SHA256,
+            "dtype": verdicts.DTYPE,
             "limit": None,
         },
     }
@@ -212,6 +218,7 @@ def test_a_pass_that_is_not_the_registered_one_is_refused() -> None:
     for key, value in (
         ("reader_sha256", "0" * 64),
         ("limit", 12),
+        ("dtype", "bfloat16"),
         ("order_seed", None),
         ("revision", "main"),
         ("jobs_sha256", verdicts.JOBS_SHA256["2wikimultihopqa"]),

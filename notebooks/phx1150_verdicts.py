@@ -12,7 +12,7 @@ scripts/mesh_qa_constellation.py wrote for the three passes:
     {tag}_1000_phx1150_deepseek.json  deepseek-chat on the same prompts
 
 Before anything is judged, every run is checked to be the registered one: the
-open reader's file, model, revision, order seed and prompt file, that it
+open reader's file, model, revision, precision, order seed and prompt file, that it
 answered every prompt, and the model D
 names. Every pair is checked to have asked the same prompts, by the hash each
 row carries. A run or pair that fails a check is refused, not judged. A missing
@@ -37,10 +37,11 @@ DATASETS = {"2wiki": "2wikimultihopqa", "hotpotqa": "hotpotqa"}
 ARMS = ("closed_book", "passages", "vector_only", "constellation_typed")
 TYPED = "constellation_typed"
 # The registered reader and prompt files (PHX-1150.yaml).
-MODEL = "Qwen/Qwen2.5-7B-Instruct"
-REVISION = "a09a35458c702b33eeacc393d103063234e8bc28"
+MODEL = "Qwen/Qwen2.5-3B-Instruct"
+REVISION = "aa8e72537993ba99e69dfaafa59ed015b17504d1"
+DTYPE = "float16"
 # notebooks/phx1150_reader.py, as registered
-READER_SHA256 = "f7fa1bbd225761ddfe73bb6437f405666d8afaa650c07fd0c010db8a903eebf1"
+READER_SHA256 = "9792f16d7fe23ea90dc9df4666f92976b0a582e8e24054564d2402a7e0d9cc32"
 ORDER_SEEDS = {"A": None, "B": 1150}
 JOBS_SHA256 = {
     "2wikimultihopqa": "3d4062dec99a6418608683504920ee136490a866fcc0a701d79a8ad2bc59b88b",
@@ -78,6 +79,7 @@ def check_open_pass(name: str, run: dict[str, Any], dataset: str, label: str) ->
         "order_seed": ORDER_SEEDS[label],
         "jobs_sha256": JOBS_SHA256[dataset],
         "reader_sha256": READER_SHA256,
+        "dtype": DTYPE,
         "limit": None,
     }
     got = {key: reader.get(key) for key in want}

@@ -17,22 +17,45 @@ description: >
     2Wiki questions and 23 HotpotQA ones (PHX-1145). An answer sitting cannot
     read a change of the material that moves fewer questions than that.
     PHX-1148's check moved the material of 13 questions on 2Wiki and 27 on
-    HotpotQA and skipped its answer sitting for this reason. PHX-1146 is expected to move fewer; PHX-1149's
-    size is not known.
+    HotpotQA and skipped its answer sitting for this reason. PHX-1146 is
+    expected to move fewer; PHX-1149's size is not known.
   Many answer etappes name one answering model as a limit of what they show.
 
-  The reader built here is Qwen/Qwen2.5-7B-Instruct at revision
-  a09a35458c702b33eeacc393d103063234e8bc28 (Apache-2.0, not gated), run by
-  notebooks/phx1150_reader.py, sha256
-  f7fa1bbd225761ddfe73bb6437f405666d8afaa650c07fd0c010db8a903eebf1. It runs on
-  a Colab GPU (notebooks/phx1150_open_reader.ipynb) with the torch and
-  transformers the runtime already has, so nothing is installed; the model
-  downloads over Google's network. It answers in bfloat16, one prompt at a
-  time with no batch and no padding, by argmax over the logits for at most 48
-  answer tokens (the harness's max_output_tokens). The model's own sampling
-  defaults never apply. Each answer is appended to a partial file as it is
-  made, so a pass that was cut off resumes, and every answer records the GPU
-  and library versions that made it.
+  The reader built here is Qwen/Qwen2.5-3B-Instruct at revision
+  aa8e72537993ba99e69dfaafa59ed015b17504d1 (Qwen Research License, which
+  permits research and evaluation use; not gated), the reader PHX-1109 used.
+  It is run by notebooks/phx1150_reader.py, sha256
+  9792f16d7fe23ea90dc9df4666f92976b0a582e8e24054564d2402a7e0d9cc32. It runs
+  on a Colab GPU, a T4 being the only one Colab assigns this account
+  (notebooks/phx1150_open_reader.ipynb), with the torch and transformers the
+  runtime already has, so nothing is installed; the model downloads over
+  Google's network. It answers in float16, one prompt at a time with no batch
+  and no padding, by argmax over the logits for at most 48 answer tokens (the
+  harness's max_output_tokens), and stops at the first non-finite logit rather
+  than answer from an overflow. The model's own sampling defaults never
+  apply. Each answer is appended to a partial file as it is made, so a pass
+  that was cut off resumes, and every answer records the GPU and library
+  versions that made it.
+
+  Amended on 2026-12-06, before any pass of the open reader ran. The
+  registration of 2026-12-05 named Qwen/Qwen2.5-7B-Instruct at revision
+  a09a35458c702b33eeacc393d103063234e8bc28 in bfloat16, on an A100 or L4,
+  with the reader at sha256 f7fa1bbd225761ddfe73bb6437f405666d8afaa650c07fd0c010db8a903eebf1.
+  Colab assigns this account only T4 GPUs (15 GB, no bfloat16), and the 7B
+  model's 15 GB of weights do not fit one. The model, its precision, the GPU
+  and the reader's hash changed for that reason, and nothing else did: the
+  prompts, the passes, D (made on 2026-12-05 and independent of the open
+  reader), the expectations and their consequences are as registered. D's
+  figures had been computed and seen when the reader was changed; the change
+  was forced by the GPU, and the 3B is the reader PHX-1109 had already used.
+  Two clauses are added. If the open reader cannot finish a pass because a
+  prompt fails again when the pass resumes (a stop at a non-finite logit, or
+  another error that repeats on the same prompt), that pass is not made: the
+  expectations it feeds are undecided on that dataset, the prompt and the
+  reason are reported, and no other precision or prompt set is substituted.
+  And a 3B's unaided prior is expected to sit well below DeepSeek's, so if
+  (R2) is met, the record names both readers' closed-book figures beside the
+  statement.
 
   The harness writes the prompts with their hashes and without the answer key
   (scripts/mesh_qa_constellation.py --export-jobs). It scores the reader's
@@ -60,8 +83,9 @@ description: >
     (R3) is undecided on that dataset.
   A and B are scored with --answers-from. D is scored by its own run.
   notebooks/phx1150_verdicts.py gives the verdicts. It refuses a pass that is
-  not the registered one (the reader file, model, revision, order seed and
-  prompt file, every prompt answered) and a pair whose prompt hashes differ.
+  not the registered one (the reader file, model, revision, precision, order
+  seed and prompt file, every prompt answered) and a pair whose prompt
+  hashes differ.
 
   (R1) The reader's noise floor. On every arm of both datasets, the exact
   match of at most 5 questions differs between A and B. Contradicted if any
