@@ -1,7 +1,7 @@
 id: PHX-1150
 category: measurement-instrument
 priority: medium
-status: in_progress
+status: done
 generation_target: MESH — the answer harness, a second reader
 title: "A second reader: a pinned open-weights model answers the record's prompts on a GPU"
 filed_by: Claude Code (2026-12-05)
@@ -135,20 +135,43 @@ description: >
     the record says so.
   The DeepSeek pass needs a balance. If it cannot be paid for, (R3) is not
   measured, and the resolution says so.
-remaining: >
-  Pass D was made on 2026-12-05 from eeda2b7: 4,000 answers per dataset,
-  none failed, all served by deepseek-flash, 0.25 USD each. Its run files,
-  data/run_reports/qa_constellation/2wiki_1000_phx1150_deepseek.json, sha256
-  90ad08d6804b3d1eb8ed393d8a091a8fb5892117ee40be8f45730a68f5dc23ed, and
-  hotpotqa_1000_phx1150_deepseek.json, sha256
-  ef8834a7f0c3a0ff5a98a2f9d95dfa33a00f0c409c3ca49a71617b671b4aef38, are
-  committed here before A or B is scored. Left: passes A and B on a Colab GPU
-  (notebooks/phx1150_open_reader.ipynb, run by a human who opens it), the
-  scoring with --answers-from, the verdicts by notebooks/phx1150_verdicts.py,
-  and an etappe.
 acceptance: >
   The four expectations judged as registered, with the run files, the
   answers and the verdicts in an etappe; a null counts.
+resolution: >
+  Done 2026-12-09 (docs/etappes/second_reader.md); all four expectations met
+  on both datasets, no default changed. Pass D: 2026-12-05 from eeda2b7,
+  4,000 answers per dataset, none failed, all served by deepseek-flash, 0.25
+  USD each. Its run files, pinned in e4795dc before A or B was scored:
+  data/run_reports/qa_constellation/2wiki_1000_phx1150_deepseek.json, sha256
+  90ad08d6804b3d1eb8ed393d8a091a8fb5892117ee40be8f45730a68f5dc23ed, and
+  hotpotqa_1000_phx1150_deepseek.json, sha256
+  ef8834a7f0c3a0ff5a98a2f9d95dfa33a00f0c409c3ca49a71617b671b4aef38. Passes A and B: 2026-12-08 on
+  Colab, pinned to ec8a9b2, all four on an NVIDIA L4 under torch
+  2.14.1+cu130 and transformers 5.24.1, 79 minutes in all; scored on
+  2026-12-09 from 8bec026, every prompt hash matched. (R1) met: 0 exact
+  matches moved on any arm, the answer text identical on 4,000 of 4,000
+  prompts per dataset. (R2) met: typed 34.5% against closed book 22.5% on
+  2Wiki (202 / 82), 27.5% against 15.0% on HotpotQA (190 / 65); DeepSeek's
+  closed book 34.4% and 34.0%. (R3) met on all four comparisons by the
+  registered sign rule: 2Wiki
+  typed - passages +3.6 (144 / 108, p = 0.027) against DeepSeek's +7.3,
+  typed - vector_only +6.4 against +6.3; HotpotQA typed - passages -9.1
+  against -9.9, typed - vector_only +4.3 (p = 0.0034) against +2.2
+  (p = 0.12). Three are a direction the record states and both readers
+  show; on the fourth the record's statement is a null (HotpotQA edges 1.2
+  points, p = 0.43), which holds for DeepSeek only, the 3B telling the arms
+  apart. (R4) met: on the unnamed questions both materials hold, 17 / 16
+  on 2Wiki (120 questions) and 51 / 70 on HotpotQA (341, p = 0.10). By the
+  consequence of (R1), the open reader is the instrument for answer sittings
+  whose material moves on few questions (PHX-1146, PHX-1148's check,
+  PHX-1149), both runs of a pair under one GPU and library set (added in
+  the etappe: exactness is shown only there; on a laptop the same reader
+  differs on 3 of 300 prompts). By the consequence of (R2), AGENTS.md,
+  README.md and llms.txt name the second reader beside the prior. The
+  amendment's statements that a T4 is the only GPU Colab assigns and that
+  the GPU forced the change are refuted in the event: the passes ran on an
+  L4, within the registered rules.
 relates_to:
   - PHX-1125   # the model behind deepseek-chat changed; the record has one reader
   - PHX-1145   # re-asking alone moves 23 to 35 questions
@@ -157,6 +180,8 @@ relates_to:
   - PHX-1149   # size not known
   - PHX-1110   # the four arms
   - PHX-1127   # finding, not reading
+linked_docs:
+  - docs/etappes/second_reader.md
 linked_scripts:
   - scripts/mesh_qa_constellation.py
   - scripts/mesh_qa_pair_runs.py
