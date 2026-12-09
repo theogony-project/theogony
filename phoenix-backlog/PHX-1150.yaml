@@ -1,0 +1,190 @@
+id: PHX-1150
+category: measurement-instrument
+priority: medium
+status: done
+generation_target: MESH — the answer harness, a second reader
+title: "A second reader: a pinned open-weights model answers the record's prompts on a GPU"
+filed_by: Claude Code (2026-12-05)
+created_at: 2026-12-05
+description: >
+  Every answer figure on 2Wiki and HotpotQA in the record was read by one
+  model, DeepSeek's deepseek-chat. Two facts limit what that reader can show.
+  - The model behind the name is not fixed (PHX-1125). The September and
+    October sittings fell on either side of the 2026-10-17 upgrade of the model
+    the name most plausibly reached, and they disagree on the comparison
+    chains.
+  - Asking its prompts a second time changes the exact match of 27 to 35
+    2Wiki questions and 23 HotpotQA ones (PHX-1145). An answer sitting cannot
+    read a change of the material that moves fewer questions than that.
+    PHX-1148's check moved the material of 13 questions on 2Wiki and 27 on
+    HotpotQA and skipped its answer sitting for this reason. PHX-1146 is
+    expected to move fewer; PHX-1149's size is not known.
+  Many answer etappes name one answering model as a limit of what they show.
+
+  The reader built here is Qwen/Qwen2.5-3B-Instruct at revision
+  aa8e72537993ba99e69dfaafa59ed015b17504d1 (Qwen Research License, which
+  permits research and evaluation use; not gated), the reader PHX-1109 used.
+  It is run by notebooks/phx1150_reader.py, sha256
+  9792f16d7fe23ea90dc9df4666f92976b0a582e8e24054564d2402a7e0d9cc32. It runs
+  on a Colab GPU, a T4 being the only one Colab assigns this account
+  (notebooks/phx1150_open_reader.ipynb), with the torch and transformers the
+  runtime already has, so nothing is installed; the model downloads over
+  Google's network. It answers in float16, one prompt at a time with no batch
+  and no padding, by argmax over the logits for at most 48 answer tokens (the
+  harness's max_output_tokens), and stops at the first non-finite logit rather
+  than answer from an overflow. The model's own sampling defaults never
+  apply. Each answer is appended to a partial file as it is made, so a pass
+  that was cut off resumes, and every answer records the GPU and library
+  versions that made it.
+
+  Amended on 2026-12-06, before any pass of the open reader ran. The
+  registration of 2026-12-05 named Qwen/Qwen2.5-7B-Instruct at revision
+  a09a35458c702b33eeacc393d103063234e8bc28 in bfloat16, on an A100 or L4,
+  with the reader at sha256 f7fa1bbd225761ddfe73bb6437f405666d8afaa650c07fd0c010db8a903eebf1.
+  Colab assigns this account only T4 GPUs (15 GB, no bfloat16), and the 7B
+  model's 15 GB of weights do not fit one. The model, its precision, the GPU
+  and the reader's hash changed for that reason, and nothing else did: the
+  prompts, the passes, D (made on 2026-12-05 and independent of the open
+  reader), the expectations and their consequences are as registered. D's
+  figures had been computed and seen when the reader was changed; the change
+  was forced by the GPU, and the 3B is the reader PHX-1109 had already used.
+  Two clauses are added. If the open reader cannot finish a pass because a
+  prompt fails again when the pass resumes (a stop at a non-finite logit, or
+  another error that repeats on the same prompt), that pass is not made: the
+  expectations it feeds are undecided on that dataset, the prompt and the
+  reason are reported, and no other precision or prompt set is substituted.
+  And a 3B's unaided prior is expected to sit well below DeepSeek's, so if
+  (R2) is met, the record names both readers' closed-book figures beside the
+  statement.
+
+  The harness writes the prompts with their hashes and without the answer key
+  (scripts/mesh_qa_constellation.py --export-jobs). It scores the reader's
+  answers only against prompts it builds again from the mesh
+  (--answers-from), and each run file row carries its prompt's hash.
+
+  The sitting, written before it is made:
+  - Material: data/mesh-2wiki and data/mesh-hotpotqa, the cached 1,000
+    questions of each, at retrieve()'s defaults (top_k 50, k_seeds 1, the
+    wide anchors of PHX-1147).
+  - Four arms: closed_book, passages, vector_only and constellation_typed.
+  - The prompt files, exported on 2026-12-05 from fd78df6 into
+    data/run_reports/phx1150/:
+    qa_jobs_2wikimultihopqa.jsonl.gz, sha256
+    3d4062dec99a6418608683504920ee136490a866fcc0a701d79a8ad2bc59b88b;
+    qa_jobs_hotpotqa.jsonl.gz, sha256 fdc640e23c6c376b870bc8149c6e631a5a6310e07bf4236a891e506609e49dce.
+  Three passes:
+  - A: the open reader, prompts in the file's order.
+  - B: the open reader again, in a fresh process after A of both datasets,
+    with the prompts in an order shuffled with seed 1150.
+  - D: deepseek-chat through the harness (build_named_llm, a spend limit of
+    3 USD per dataset), on the same prompts as checked by their hashes. D runs
+    first, and the sha256 of its two run files is committed before A or B is
+    scored. If any call of D fails, D is run once more; if a call fails again,
+    (R3) is undecided on that dataset.
+  A and B are scored with --answers-from. D is scored by its own run.
+  notebooks/phx1150_verdicts.py gives the verdicts. It refuses a pass that is
+  not the registered one (the reader file, model, revision, precision, order
+  seed and prompt file, every prompt answered) and a pair whose prompt
+  hashes differ.
+
+  (R1) The reader's noise floor. On every arm of both datasets, the exact
+  match of at most 5 questions differs between A and B. Contradicted if any
+  arm of either dataset has more than 5. Undecided on a dataset unless A and B
+  each ran under one GPU and library set, the same one.
+  (R2) The material against the prior, for a second reader. Under A, on each
+  dataset, the typed Constellation's exact match is above closed_book's, with
+  a sign test p < 0.01. Contradicted on a dataset otherwise.
+  (R3) The arm order, with two readers on one set of prompts. This covers each
+  dataset and each of two comparisons: constellation_typed − passages and
+  constellation_typed − vector_only. For each, A and D are compared by the
+  sign of the difference in exact match.
+  - Met if neither difference is zero, the signs agree, and at least one of
+    the two differences has p < 0.05.
+  - Contradicted if neither is zero, the signs differ, and both differences
+    have p < 0.05.
+  - Undecided otherwise: a difference of exactly zero, or signs that differ
+    without both readers telling the arms apart.
+  (R4) Finding, not reading, for a second reader. Under A, on each dataset,
+  take the questions that do not name their answer (2Wiki compositional and
+  inference, HotpotQA bridge; PHX-1127) on which the typed Constellation's
+  material and the passages both hold the gold. On those, the two arms' exact
+  match is not told apart (sign test p ≥ 0.05). Contradicted on a dataset if
+  p < 0.05, in either direction. Undecided if fewer than 20 of those
+  questions are discordant. D's figures on the same questions are reported
+  beside it and not judged.
+
+  Consequences, written first. No default changes in any case.
+  - (R1) met on both datasets: the reader becomes the instrument for answer
+    sittings whose material moves on few questions (PHX-1146, PHX-1148's
+    check, PHX-1149), and such a sitting reads its pair with it.
+    Contradicted: the reader is not deterministic even one prompt at a time;
+    it is not used for such sittings, and a ticket is filed for the cause.
+    Undecided: the passes are run again under one GPU and library set.
+  - (R2) met on both datasets: where the record says the Constellation beats
+    the model's unaided prior, it says so of two readers. Contradicted on a
+    dataset: the record says there that the lead over the prior is
+    DeepSeek's.
+  - (R3), per comparison and dataset: if met, the record's statement about it
+    holds for both readers on one set of prompts. If contradicted, the record
+    names the comparison as the reader's, not the material's. If undecided,
+    no statement is made.
+  - (R4) met on both datasets: "the lead is one of finding, not of reading"
+    holds for two readers. Contradicted with the passages ahead: the
+    rendering costs a smaller reader what the passages do not, and a ticket
+    is filed for the rendering. Contradicted with the Constellation ahead:
+    the record says so.
+  The DeepSeek pass needs a balance. If it cannot be paid for, (R3) is not
+  measured, and the resolution says so.
+acceptance: >
+  The four expectations judged as registered, with the run files, the
+  answers and the verdicts in an etappe; a null counts.
+resolution: >
+  Done 2026-12-09 (docs/etappes/second_reader.md); all four expectations met
+  on both datasets, no default changed. Pass D: 2026-12-05 from eeda2b7,
+  4,000 answers per dataset, none failed, all served by deepseek-flash, 0.25
+  USD each. Its run files, pinned in e4795dc before A or B was scored:
+  data/run_reports/qa_constellation/2wiki_1000_phx1150_deepseek.json, sha256
+  90ad08d6804b3d1eb8ed393d8a091a8fb5892117ee40be8f45730a68f5dc23ed, and
+  hotpotqa_1000_phx1150_deepseek.json, sha256
+  ef8834a7f0c3a0ff5a98a2f9d95dfa33a00f0c409c3ca49a71617b671b4aef38. Passes A and B: 2026-12-08 on
+  Colab, pinned to ec8a9b2, all four on an NVIDIA L4 under torch
+  2.14.1+cu130 and transformers 5.24.1, 79 minutes in all; scored on
+  2026-12-09 from 8bec026, every prompt hash matched. (R1) met: 0 exact
+  matches moved on any arm, the answer text identical on 4,000 of 4,000
+  prompts per dataset. (R2) met: typed 34.5% against closed book 22.5% on
+  2Wiki (202 / 82), 27.5% against 15.0% on HotpotQA (190 / 65); DeepSeek's
+  closed book 34.4% and 34.0%. (R3) met on all four comparisons by the
+  registered sign rule: 2Wiki
+  typed - passages +3.6 (144 / 108, p = 0.027) against DeepSeek's +7.3,
+  typed - vector_only +6.4 against +6.3; HotpotQA typed - passages -9.1
+  against -9.9, typed - vector_only +4.3 (p = 0.0034) against +2.2
+  (p = 0.12). Three are a direction the record states and both readers
+  show; on the fourth the record's statement is a null (HotpotQA edges 1.2
+  points, p = 0.43), which holds for DeepSeek only, the 3B telling the arms
+  apart. (R4) met: on the unnamed questions both materials hold, 17 / 16
+  on 2Wiki (120 questions) and 51 / 70 on HotpotQA (341, p = 0.10). By the
+  consequence of (R1), the open reader is the instrument for answer sittings
+  whose material moves on few questions (PHX-1146, PHX-1148's check,
+  PHX-1149), both runs of a pair under one GPU and library set (added in
+  the etappe: exactness is shown only there; on a laptop the same reader
+  differs on 3 of 300 prompts). By the consequence of (R2), AGENTS.md,
+  README.md and llms.txt name the second reader beside the prior. The
+  amendment's statements that a T4 is the only GPU Colab assigns and that
+  the GPU forced the change are refuted in the event: the passes ran on an
+  L4, within the registered rules.
+relates_to:
+  - PHX-1125   # the model behind deepseek-chat changed; the record has one reader
+  - PHX-1145   # re-asking alone moves 23 to 35 questions
+  - PHX-1148   # skipped its answer sitting for that noise
+  - PHX-1146   # expected to move fewer questions
+  - PHX-1149   # size not known
+  - PHX-1110   # the four arms
+  - PHX-1127   # finding, not reading
+linked_docs:
+  - docs/etappes/second_reader.md
+linked_scripts:
+  - scripts/mesh_qa_constellation.py
+  - scripts/mesh_qa_pair_runs.py
+  - notebooks/phx1150_reader.py
+  - notebooks/phx1150_open_reader.ipynb
+  - notebooks/phx1150_verdicts.py

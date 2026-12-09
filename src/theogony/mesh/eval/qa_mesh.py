@@ -38,10 +38,14 @@ competitive with plain RAG at all, which is a different and harsher question.
 from __future__ import annotations
 
 import asyncio
+import gzip
+import hashlib
+import json
 import math
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -475,6 +479,17 @@ def fit_to_length(constellation: Constellation, target: int) -> tuple[str, int]:
     return best_text, best_n
 
 
+def prompt_sha256(system: str, prompt: str) -> str:
+    """The hash of what a reader is handed: the system prompt and the prompt.
+
+    Two runs whose rows carry the same hash asked the same thing, whatever
+    model answered; a reader outside the project echoes it back with its
+    answer, so the scorer can refuse an answer to another prompt (PHX-1150).
+    """
+    blob = json.dumps([system, prompt], ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
 @dataclass
 class QAJob:
     result: QAAnswerResult
@@ -637,6 +652,7 @@ def build_qa_jobs(
                         question_type=q.question_type,
                         material_chars=len(context),
                         entities_shown=shown,
+                        prompt_sha256=prompt_sha256(system, prompt),
                     ),
                     system=system,
                     prompt=prompt,
@@ -644,6 +660,101 @@ def build_qa_jobs(
                 )
             )
     return jobs
+
+
+# The two files a reader outside the project exchanges with the harness
+# (PHX-1150): the prompts it is handed, and its answers to them. Both are
+# gzipped JSON lines, a header first.
+JOBS_KIND = "theogony.qa_jobs"
+ANSWERS_KIND = "theogony.qa_answers"
+
+
+def _write_jsonl_gz(path: Path, lines: Sequence[Mapping[str, Any]]) -> str:
+    """Gzipped JSON lines with no time or name in the gzip header, so the same
+    lines give the same bytes; returns their sha256."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "wb") as raw, gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as gz:
+        for line in lines:
+            gz.write((json.dumps(line, ensure_ascii=False) + "\n").encode("utf-8"))
+    tmp.replace(path)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_jsonl_gz(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The header and the rows of a file `write_jobs` or a reader wrote."""
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        lines = [json.loads(line) for line in fh if line.strip()]
+    if not lines:
+        raise ValueError(f"{path}: no header")
+    return lines[0], lines[1:]
+
+
+def write_jobs(path: Path, settings: Mapping[str, Any], jobs: Sequence[QAJob]) -> str:
+    """Every prompt of a run, for a reader outside the project (PHX-1150).
+
+    The header holds the run's settings; each row the question, the arm, the
+    system prompt, the prompt and its hash. The answer key stays here: the
+    reader is handed what the model reads and nothing else. Returns the file's
+    sha256, which the sitting that answers it can name in advance.
+    """
+    rows = [
+        {
+            "qid": j.result.qid,
+            "arm": j.result.arm,
+            "system": j.system,
+            "prompt": j.prompt,
+            "sha256": j.result.prompt_sha256,
+        }
+        for j in jobs
+    ]
+    return _write_jsonl_gz(path, [{"kind": JOBS_KIND, **settings, "jobs": len(rows)}, *rows])
+
+
+def apply_reader_answers(
+    jobs: Sequence[QAJob], header: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]
+) -> list[QAAnswerResult]:
+    """Score a reader's answers to exactly these prompts (PHX-1150).
+
+    Every prompt must have one answer and every answer one prompt, matched by
+    question and arm, and the hash the reader echoes must be the prompt's: an
+    answer to another prompt — another build, other anchors, another tie order
+    — is refused, not scored. Each row names the header's model, and
+    `served_model` the revision the reader pinned.
+    """
+    if header.get("kind") != ANSWERS_KIND:
+        raise ValueError(f"not a reader's answers: kind {header.get('kind')!r}")
+    model = str(header["model"])
+    revision = header.get("revision")
+    served = f"{model}@{revision}" if revision else model
+    by_key: dict[tuple[str, str], Mapping[str, Any]] = {}
+    for row in rows:
+        key = (str(row["qid"]), str(row["arm"]))
+        if key in by_key:
+            raise ValueError(f"two answers to question {key[0]!r}, arm {key[1]!r}")
+        by_key[key] = row
+    wanted = {(j.result.qid, j.result.arm) for j in jobs}
+    missing, extra = wanted - by_key.keys(), by_key.keys() - wanted
+    if missing or extra:
+        raise ValueError(
+            f"the answers do not match the prompts: {len(missing)} prompts unanswered, "
+            f"{len(extra)} answers to prompts this run does not build"
+        )
+    other = [
+        (j.result.qid, j.result.arm)
+        for j in jobs
+        if by_key[(j.result.qid, j.result.arm)].get("sha256") != j.result.prompt_sha256
+    ]
+    if other:
+        raise ValueError(
+            f"{len(other)} answers were given to other prompts than this run builds, e.g. "
+            f"question {other[0][0]!r}, arm {other[0][1]!r}"
+        )
+    for job in jobs:
+        answer = str(by_key[(job.result.qid, job.result.arm)].get("answer") or "").strip()
+        job.result.answer, job.result.model, job.result.served_model = answer, model, served
+        job.result.em, job.result.f1 = best_over_golds(answer, job.golds)
+    return [j.result for j in jobs]
 
 
 def prompt_sizes(jobs: Sequence[QAJob]) -> dict[str, dict[str, float]]:
@@ -1122,6 +1233,7 @@ def results_from_run(
             material_chars=a.get("material_chars"),
             entities_shown=a.get("entities_shown"),
             question_type=a.get("question_type") or types.get(str(a["qid"])),
+            prompt_sha256=a.get("prompt_sha256"),
         )
         for a in run["answers"]
     ]
@@ -1196,11 +1308,13 @@ def paired_qa(
 
 __all__ = [
     "ALL_ARMS",
+    "ANSWERS_KIND",
     "BY_TYPE_TABLES",
     "DEFAULT_MATCHED_DEPTH",
     "DEFAULT_PASSAGE_K",
     "EXTRA_ARMS",
     "FAIRNESS_ARMS",
+    "JOBS_KIND",
     "MATCHED_ARMS",
     "PRIOR_ARMS",
     "QA_ARMS",
@@ -1211,6 +1325,7 @@ __all__ = [
     "ReplayReadingProvider",
     "answer_kind",
     "answer_qa_set",
+    "apply_reader_answers",
     "base_arm",
     "build_qa_jobs",
     "constellation_prefix",
@@ -1228,7 +1343,9 @@ __all__ = [
     "paired_qa",
     "paragraph_of",
     "passage_length_curve",
+    "prompt_sha256",
     "prompt_sizes",
+    "read_jsonl_gz",
     "reading_key",
     "readings_by_paragraph",
     "results_from_run",
@@ -1240,4 +1357,5 @@ __all__ = [
     "fit_to_length",
     "system_prompt",
     "unit_rows",
+    "write_jobs",
 ]

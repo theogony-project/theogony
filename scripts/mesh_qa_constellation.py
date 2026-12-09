@@ -54,12 +54,18 @@ same way.
 
 Costs real money. Prints the model, the tick count and every setting with the
 results, because none of it is reproducible without them.
+
+Or none, with a reader outside the project (PHX-1150): --export-jobs writes
+every prompt and its hash, a pinned open-weights model answers them on a GPU
+(notebooks/phx1150_reader.py), and --answers-from scores those answers against
+the prompts built again here, refusing any whose hash differs.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -87,6 +93,7 @@ from theogony.mesh.eval.qa_mesh import (
     SourceIndex,
     answer_kind,
     answer_qa_set,
+    apply_reader_answers,
     base_arm,
     build_qa_jobs,
     by_type_lines,
@@ -99,9 +106,11 @@ from theogony.mesh.eval.qa_mesh import (
     paragraph_of,
     passage_length_curve,
     prompt_sizes,
+    read_jsonl_gz,
     recorded_name_anchors,
     summarise_by_kind,
     unit_rows,
+    write_jobs,
 )
 from theogony.mesh.retrieval.defaults import (
     DEFAULT_K_SEEDS,
@@ -169,7 +178,7 @@ def _stable_ties(args: argparse.Namespace) -> bool:
     return DEFAULT_STABLE_TIES if args.stable_ties is None else bool(args.stable_ties)
 
 
-def _sizes_only(
+def _jobs(
     args: argparse.Namespace,
     runtime: MeshRuntime,
     embed: Any,
@@ -178,10 +187,10 @@ def _sizes_only(
     passage_vectors: np.ndarray | None,
     arms: tuple[str, ...],
     targets: dict[str, int] | None,
-) -> None:
-    """The prompts of a run, built and measured, and no call made: what each
-    arm reads, how often its material holds the answer, and the passage budget
-    whose prompts read as much as the sources arm's (PHX-1131)."""
+) -> list[Any]:
+    """Every prompt of the run, built as `answer_qa_set` builds them, and none
+    sent: what --sizes-only measures, --export-jobs hands a reader outside the
+    project and --answers-from scores that reader's answers against (PHX-1150)."""
     runtime.rebuild_csr()
     retrieve_kwargs = _retrieve_kwargs(args)
     source_index = (
@@ -189,8 +198,7 @@ def _sizes_only(
         if any(base_arm(a) == "constellation_sources" for a in arms)
         else None
     )
-    t = time.perf_counter()
-    jobs = build_qa_jobs(
+    return build_qa_jobs(
         runtime,
         embed,
         questions,
@@ -205,6 +213,43 @@ def _sizes_only(
         matched_depth=args.matched_depth,
         **retrieve_kwargs,
     )
+
+
+def _run_settings(
+    args: argparse.Namespace, runtime: MeshRuntime, questions: list[Any], arms: tuple[str, ...]
+) -> dict[str, Any]:
+    """What a file of prompts was built with, in the run file's own keys."""
+    return {
+        "mesh": str(args.root),
+        "ticks": runtime.tick_count(),
+        "dataset": args.dataset,
+        "questions": len(questions),
+        "seed": args.seed,
+        "arms": list(arms),
+        "top_k": args.top_k,
+        "passage_k": args.passage_k,
+        "long_passage_k": args.long_passage_k,
+        "k_seeds": args.seeds if args.seeds is not None else DEFAULT_K_SEEDS,
+        **_name_anchors(args),
+        "stable_ties": _stable_ties(args),
+    }
+
+
+def _sizes_only(
+    args: argparse.Namespace,
+    runtime: MeshRuntime,
+    embed: Any,
+    questions: list[Any],
+    passages: list[Any],
+    passage_vectors: np.ndarray | None,
+    arms: tuple[str, ...],
+    targets: dict[str, int] | None,
+) -> None:
+    """The prompts of a run, built and measured, and no call made: what each
+    arm reads, how often its material holds the answer, and the passage budget
+    whose prompts read as much as the sources arm's (PHX-1131)."""
+    t = time.perf_counter()
+    jobs = _jobs(args, runtime, embed, questions, passages, passage_vectors, arms, targets)
     sizes = prompt_sizes(jobs)
     print(f"{len(jobs)} prompts built in {time.perf_counter() - t:.0f} s, none sent")
     print(f"\n{'arm':32s} {'mean chars':>11s} {'median':>8s} {'max':>7s} {'gold in ctx':>12s}")
@@ -414,6 +459,19 @@ def main() -> None:
         help="order entities of equal activation by CSR position, or not "
         "(--no-stable-ties: torch.topk's order); default: the library's (PHX-1141)",
     )
+    ap.add_argument(
+        "--export-jobs",
+        type=Path,
+        help="no model: write every prompt with its hash, and none of the answer key, as "
+        "gzipped JSON lines for a reader outside the project (PHX-1150)",
+    )
+    ap.add_argument(
+        "--answers-from",
+        type=Path,
+        help="no model: score the answers a reader outside the project gave to this run's "
+        "prompts, a file of notebooks/phx1150_reader.py; refused unless every prompt's hash "
+        "matches (PHX-1150)",
+    )
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument(
         "--spend-limit-usd",
@@ -428,6 +486,8 @@ def main() -> None:
         ap.error("--curve-max-k must be at least 1")
     if args.write_lengths and not args.sizes_only:
         ap.error("--write-lengths needs --sizes-only")
+    if sum(bool(x) for x in (args.sizes_only, args.export_jobs, args.answers_from)) > 1:
+        ap.error("--sizes-only, --export-jobs and --answers-from exclude each other")
 
     settings = Settings()
     arms = tuple(a.strip() for a in args.arms.split(",") if a.strip())
@@ -470,49 +530,83 @@ def main() -> None:
         _sizes_only(args, runtime, embed, questions, data.passages, passage_vectors, arms, targets)
         return
 
-    # A measurement answers with the model it names or not at all: the project's
-    # default fallback (another provider when the primary call fails) once
-    # answered about half of four runs with claude-sonnet-4-6 while their
-    # headers said deepseek-chat, after the DeepSeek balance ran out (PHX-1123).
-    # A failed call scores as an empty answer, which the summary counts.
-    llm = build_named_llm(settings, spend_limit_usd=args.spend_limit_usd)
+    if args.export_jobs:
+        t = time.perf_counter()
+        jobs = _jobs(args, runtime, embed, questions, data.passages, passage_vectors, arms, targets)
+        digest = write_jobs(args.export_jobs, _run_settings(args, runtime, questions, arms), jobs)
+        print(
+            f"{len(jobs)} prompts built in {time.perf_counter() - t:.0f} s, none sent: "
+            f"{args.export_jobs} sha256 {digest}"
+        )
+        return
+
     k_seeds = args.seeds if args.seeds is not None else DEFAULT_K_SEEDS
-    retrieve_kwargs = _retrieve_kwargs(args)
-    print(
-        f"model={settings.llm.provider}/{settings.llm.model_id or '<default>'} mesh={args.root} "
-        f"ticks={runtime.tick_count()} questions={len(questions)} arms={','.join(arms)} "
-        f"top_k={args.top_k} passage_k={args.passage_k} "
+    settings_line = (
+        f"mesh={args.root} ticks={runtime.tick_count()} questions={len(questions)} "
+        f"arms={','.join(arms)} top_k={args.top_k} passage_k={args.passage_k} "
         f"long_passage_k={args.long_passage_k} k_seeds={k_seeds} "
         f"stable_ties={_stable_ties(args)} "
         + " ".join(f"{k}={v}" for k, v in _name_anchors(args).items())
-        + f" -> {len(questions) * len(arms)} calls"
     )
+    llm: Any = None
+    reader: dict[str, Any] | None = None
     t = time.perf_counter()
-    # One event loop for the preflight and the run; a stop ends the run with its
-    # reason (PHX-1124).
-    results = run_paid(
-        llm,
-        lambda: answer_qa_set(
-            runtime,
-            embed,
+    if args.answers_from:
+        # A reader outside the project answered the prompts --export-jobs wrote
+        # (PHX-1150); they are built again here, and an answer whose prompt hash
+        # is not the rebuilt prompt's is refused rather than scored.
+        header, answer_rows = read_jsonl_gz(args.answers_from)
+        jobs = _jobs(args, runtime, embed, questions, data.passages, passage_vectors, arms, targets)
+        try:
+            results = apply_reader_answers(jobs, header, answer_rows)
+        except ValueError as exc:
+            raise SystemExit(f"{args.answers_from}: {exc}") from exc
+        reader = {k: v for k, v in header.items() if k != "kind"}
+        # which answers were scored, so two files of one pass are told apart
+        reader["answers_file"] = str(args.answers_from)
+        reader["answers_sha256"] = hashlib.sha256(args.answers_from.read_bytes()).hexdigest()
+        named = str(header["model"])
+        model_label = f"{header.get('engine') or 'reader'}/{named}"
+        print(f"model={model_label} {settings_line} -> answers from {args.answers_from}, no call")
+    else:
+        # A measurement answers with the model it names or not at all: the
+        # project's default fallback (another provider when the primary call
+        # fails) once answered about half of four runs with claude-sonnet-4-6
+        # while their headers said deepseek-chat, after the DeepSeek balance ran
+        # out (PHX-1123). A failed call scores as an empty answer, which the
+        # summary counts.
+        llm = build_named_llm(settings, spend_limit_usd=args.spend_limit_usd)
+        named = settings.llm.model_id
+        model_label = f"{settings.llm.provider}/{settings.llm.model_id or 'default'}"
+        retrieve_kwargs = _retrieve_kwargs(args)
+        print(
+            f"model={settings.llm.provider}/{settings.llm.model_id or '<default>'} "
+            f"{settings_line} -> {len(questions) * len(arms)} calls"
+        )
+        # One event loop for the preflight and the run; a stop ends the run with
+        # its reason (PHX-1124).
+        results = run_paid(
             llm,
-            questions,
-            data.passages,
-            passage_vectors,
-            arms=arms,
-            top_k=args.top_k,
-            passage_k=args.passage_k,
-            long_passage_k=args.long_passage_k,
-            concurrency=args.concurrency,
-            length_targets=targets,
-            matched_depth=args.matched_depth,
-            **retrieve_kwargs,
-        ),
-    )
+            lambda: answer_qa_set(
+                runtime,
+                embed,
+                llm,
+                questions,
+                data.passages,
+                passage_vectors,
+                arms=arms,
+                top_k=args.top_k,
+                passage_k=args.passage_k,
+                long_passage_k=args.long_passage_k,
+                concurrency=args.concurrency,
+                length_targets=targets,
+                matched_depth=args.matched_depth,
+                **retrieve_kwargs,
+            ),
+        )
     elapsed = time.perf_counter() - t
     summary = summarise_qa_answers(results)
     answered = models_that_answered(results)
-    named = settings.llm.model_id
     served = models_that_served(results)
     print(f"answered by: {answered}  served by (as the responses name it): {served}")
     if any(model not in (named, "none") for model in answered):
@@ -596,7 +690,7 @@ def main() -> None:
         args.out.write_text(
             json.dumps(
                 {
-                    "model": f"{settings.llm.provider}/{settings.llm.model_id or 'default'}",
+                    "model": model_label,
                     "mesh": str(args.root),
                     "ticks": runtime.tick_count(),
                     "dataset": args.dataset,
@@ -616,9 +710,16 @@ def main() -> None:
                     # what each response says served it, behind the name (PHX-1125)
                     "served_by_answer": served,
                     # what it cost, and the model the provider says served the name (PHX-1124)
-                    "spent_usd": round(llm.spent_usd, 4),
-                    "spend_limit_usd": llm.limit_usd,
-                    "served_by": llm.preflight.served_model_id if llm.preflight else "",
+                    "spent_usd": round(llm.spent_usd, 4) if llm is not None else 0.0,
+                    "spend_limit_usd": llm.limit_usd if llm is not None else None,
+                    "served_by": (
+                        (llm.preflight.served_model_id if llm.preflight else "")
+                        if llm is not None
+                        else ",".join(sorted(served))
+                    ),
+                    # the reader outside the project, its engine, revision and
+                    # hardware; None for a run that called a provider (PHX-1150)
+                    "reader": reader,
                     "summary": summary,
                     "by_kind": by_kind,
                     "paired": paired,
@@ -641,6 +742,7 @@ def main() -> None:
                             "served_model": r.served_model,
                             "material_chars": r.material_chars,
                             "entities_shown": r.entities_shown,
+                            "prompt_sha256": r.prompt_sha256,
                         }
                         for r in results
                     ],

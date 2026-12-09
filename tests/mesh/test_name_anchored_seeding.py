@@ -248,7 +248,9 @@ def test_raw_spans_reach_retrieve_and_the_harness() -> None:
     source = script.read_text(encoding="utf-8")
     assert '"--name-anchor-raw-spans"' in source
     assert 'kwargs["name_anchor_raw_spans"] = args.name_anchor_raw_spans' in source
-    assert source.count("**_name_anchors(args),") == 3  # two run files and the lengths file
+    # Two run files, the lengths file and, since PHX-1150, the header of the prompts
+    # --export-jobs hands a reader outside the project.
+    assert source.count("**_name_anchors(args),") == 4
 
 
 def test_raw_spans_keep_digits_and_one_space(mesh_runtime: MeshRuntime) -> None:

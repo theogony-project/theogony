@@ -194,7 +194,9 @@ def test_sizes_only_and_answers_pass_the_same_retrieval_options() -> None:
     assert harness._retrieve_kwargs(off) == {"stable_ties": False}  # type: ignore[attr-defined]
     assert harness._stable_ties(none) is DEFAULT_STABLE_TIES  # type: ignore[attr-defined]
     assert harness._stable_ties(off) is False  # type: ignore[attr-defined]
-    assert source.count('"stable_ties": _stable_ties(args),') == 2
+    # The --sizes-only report, the run file and, since PHX-1150, the header of
+    # the prompts --export-jobs hands a reader outside the project.
+    assert source.count('"stable_ties": _stable_ties(args),') == 3
 
 
 def test_a_run_records_the_name_anchors_it_used() -> None:

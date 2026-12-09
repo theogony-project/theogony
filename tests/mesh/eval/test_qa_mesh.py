@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import importlib.util
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -19,19 +21,26 @@ from theogony.agents.llm import StubLLMProvider
 from theogony.mesh.eval.qa_answers import summarise_qa_answers
 from theogony.mesh.eval.qa_mesh import (
     ALL_ARMS,
+    ANSWERS_KIND,
+    JOBS_KIND,
     QA_ARMS,
     ReplayReadingProvider,
     answer_qa_set,
+    apply_reader_answers,
     build_qa_jobs,
     ingest_cached_readings,
     load_readings,
     nearest_passages,
     paired_qa,
     paragraph_of,
+    prompt_sha256,
+    read_jsonl_gz,
     reading_key,
     readings_by_paragraph,
+    results_from_run,
     sign_test_p,
     unit_rows,
+    write_jobs,
 )
 from theogony.mesh.eval.qa_retrieval import QAPassage, QAQuestion
 from theogony.mesh.runtime.oneiros_tick import MeshRuntime
@@ -1110,4 +1119,189 @@ def test_the_pairing_refuses_runs_retrieved_with_different_name_anchors(
     pairing.main()  # both narrow: an older run names none, a later one records None
     monkeypatch.setattr(sys, "argv", ["pair", "--a", str(older), "--b", str(wide)])
     with pytest.raises(SystemExit, match="name anchors differ"):
+        pairing.main()
+
+
+# ---------------------------------------------------------------------------
+# PHX-1150: a reader outside the project
+# ---------------------------------------------------------------------------
+
+_READER = Path(__file__).resolve().parents[3] / "notebooks" / "phx1150_reader.py"
+
+
+def _reader_module() -> object:
+    spec = importlib.util.spec_from_file_location("phx1150_reader", _READER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _two_arm_jobs(tmp_path):  # type: ignore[no-untyped-def]
+    runtime, _ = _ingest(tmp_path)
+    vectors = unit_rows(np.asarray([_embed(paragraph_of(p)) for p in PASSAGES], dtype=np.float32))
+    runtime.rebuild_csr()
+    return build_qa_jobs(
+        runtime, _embed, _one_question(), PASSAGES, vectors,
+        arms=("closed_book", "constellation_typed"), top_k=10, passage_k=2,
+    )  # fmt: skip
+
+
+def _answers(jobs, *, answer="George V of Hanover", **change):  # type: ignore[no-untyped-def]
+    header = {"kind": ANSWERS_KIND, "model": "Qwen/Qwen2.5-3B-Instruct", "revision": "abc"}
+    rows = [
+        {"qid": j.result.qid, "arm": j.result.arm, "sha256": j.result.prompt_sha256,
+         "answer": f" {answer} "}
+        for j in jobs
+    ]  # fmt: skip
+    return {**header, **change}, rows
+
+
+def test_a_reader_outside_is_handed_the_prompts_and_not_the_answer_key(tmp_path) -> None:
+    jobs = _two_arm_jobs(tmp_path)
+    path = tmp_path / "jobs.jsonl.gz"
+    digest = write_jobs(path, {"dataset": "2wikimultihopqa", "questions": 1}, jobs)
+    assert digest == hashlib.sha256(path.read_bytes()).hexdigest()
+    again = write_jobs(
+        tmp_path / "again.jsonl.gz", {"dataset": "2wikimultihopqa", "questions": 1}, jobs
+    )
+    assert again == digest, "the same prompts, the same bytes: no time or name in the gzip header"
+    header, rows = read_jsonl_gz(path)
+    assert header == {"kind": JOBS_KIND, "dataset": "2wikimultihopqa", "questions": 1, "jobs": 2}
+    assert [set(r) for r in rows] == [{"qid", "arm", "system", "prompt", "sha256"}] * 2
+    assert all(r["sha256"] == prompt_sha256(r["system"], r["prompt"]) for r in rows)
+    reader = _reader_module()
+    their_header, their_rows = reader.read_jobs(path)  # type: ignore[attr-defined]
+    assert their_header == header and their_rows == rows
+
+
+def test_the_readers_hash_is_the_projects() -> None:
+    reader = _reader_module()
+    for system, prompt in (("", ""), ("Answer.", "Question: Łódź?"), ("a", "b\n\nc"), ("ab", "")):
+        assert reader.prompt_sha256(system, prompt) == prompt_sha256(system, prompt)  # type: ignore[attr-defined]
+    assert prompt_sha256("ab", "") != prompt_sha256("a", "b"), "the two parts are kept apart"
+
+
+def test_a_readers_answers_are_scored_against_the_rebuilt_prompts(tmp_path) -> None:
+    jobs = _two_arm_jobs(tmp_path)
+    header, rows = _answers(jobs)
+    results = apply_reader_answers(jobs, header, rows)
+    assert [(r.arm, r.answer, r.em) for r in results] == [
+        ("closed_book", "George V of Hanover", 1.0),
+        ("constellation_typed", "George V of Hanover", 1.0),
+    ]
+    assert {(r.model, r.served_model) for r in results} == {
+        ("Qwen/Qwen2.5-3B-Instruct", "Qwen/Qwen2.5-3B-Instruct@abc")
+    }
+    assert all(r.prompt_sha256 for r in results)
+
+
+def test_an_answer_to_another_prompt_is_refused_not_scored(tmp_path) -> None:
+    jobs = _two_arm_jobs(tmp_path)
+    header, rows = _answers(jobs)
+    with pytest.raises(ValueError, match="not a reader's answers"):
+        apply_reader_answers(jobs, {**header, "kind": JOBS_KIND}, rows)
+    with pytest.raises(ValueError, match="1 prompts unanswered"):
+        apply_reader_answers(jobs, header, rows[:1])
+    with pytest.raises(ValueError, match="two answers"):
+        apply_reader_answers(jobs, header, [*rows, rows[0]])
+    other = [rows[0], {**rows[1], "sha256": prompt_sha256("other", "prompt")}]
+    with pytest.raises(ValueError, match="1 answers were given to other prompts"):
+        apply_reader_answers(jobs, header, other)
+
+
+def test_a_run_file_row_carries_its_prompt_hash_back() -> None:
+    run = {
+        "answers": [
+            {"qid": 7, "arm": "passages", "question": "?", "gold": "x", "answer": "x",
+             "em": 1.0, "f1": 1.0, "gold_in_context": True, "prompt_sha256": "f00"},
+            {"qid": 8, "arm": "passages", "question": "?", "gold": "x", "answer": "y",
+             "em": 0.0, "f1": 0.0, "gold_in_context": True},
+        ]
+    }  # fmt: skip
+    assert [r.prompt_sha256 for r in results_from_run(run)] == ["f00", None]
+
+
+def _jobs_rows(n: int) -> list[dict]:
+    return [
+        {"qid": f"q{i}", "arm": "passages", "system": "s", "prompt": f"p{i}",
+         "sha256": prompt_sha256("s", f"p{i}")}
+        for i in range(n)
+    ]  # fmt: skip
+
+
+def test_the_reader_answers_in_any_order_and_writes_the_files_order(tmp_path) -> None:
+    reader = _reader_module()
+    jobs = _jobs_rows(6)
+    asked: list[str] = []
+
+    def answer_one(job):  # type: ignore[no-untyped-def]
+        asked.append(job["qid"])
+        return f" answer to {job['prompt']} ", "stop", len(job["prompt"])
+
+    order = [3, 0, 5, 1, 4, 2]
+    rows = reader.run_pass(jobs, order, answer_one, tmp_path / "x.partial", "L4 | t | tf")  # type: ignore[attr-defined]
+    assert asked == [f"q{i}" for i in order], "answered in the order given"
+    assert [r["qid"] for r in rows] == [f"q{i}" for i in range(6)], "written in the file's order"
+    assert [r["answer"] for r in rows] == [f"answer to p{i}" for i in range(6)]
+    assert {r["env"] for r in rows} == {"L4 | t | tf"}
+
+
+def test_a_cut_off_pass_resumes_without_answering_again(tmp_path) -> None:
+    reader = _reader_module()
+    jobs = _jobs_rows(5)
+    partial = tmp_path / "x.partial"
+    kept = [
+        {"i": i, "qid": f"q{i}", "arm": "passages", "sha256": jobs[i]["sha256"],
+         "answer": f"kept {i}", "finish_reason": "stop", "prompt_tokens": 1, "env": "L4"}
+        for i in (0, 1)
+    ]  # fmt: skip
+    partial.write_text(
+        "\n".join(json.dumps(r) for r in kept) + '\n{"i": 2, "qid": "q2", "ar', encoding="utf-8"
+    )  # a disconnect cut the third line
+    asked: list[int] = []
+
+    def answer_one(job):  # type: ignore[no-untyped-def]
+        asked.append(int(job["qid"][1:]))
+        return "new", "stop", 1
+
+    rows = reader.run_pass(jobs, list(range(5)), answer_one, partial, "L4")  # type: ignore[attr-defined]
+    assert asked == [2, 3, 4], "the torn row is answered again, the kept ones are not"
+    assert [r["answer"] for r in rows] == ["kept 0", "kept 1", "new", "new", "new"]
+    partial.write_text(json.dumps({**kept[0], "sha256": "other"}) + "\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="answers another prompt"):
+        reader.read_partial(partial, jobs)  # type: ignore[attr-defined]
+
+
+def test_the_pairing_refuses_runs_of_two_readers_or_two_gpus(tmp_path, monkeypatch) -> None:
+    import importlib.util as iu
+    import sys
+
+    spec = iu.spec_from_file_location(
+        "pair_runs_phx1150",
+        Path(__file__).resolve().parents[3] / "scripts" / "mesh_qa_pair_runs.py",
+    )
+    assert spec is not None and spec.loader is not None
+    pairing = iu.module_from_spec(spec)
+    spec.loader.exec_module(pairing)
+    reader = {"model": "Qwen/Qwen2.5-3B-Instruct", "revision": "abc", "engine": "transformers",
+              "engine_version": "5.5.4", "torch": "2.11", "gpu": "NVIDIA L4",
+              "envs": ["NVIDIA L4 | torch 2.11 | transformers 5.5.4"], "decoding": "argmax",
+              "temperature": 0.0, "max_tokens": 48}  # fmt: skip
+
+    def run_file(name, reader_block):  # type: ignore[no-untyped-def]
+        path = _run_file(tmp_path / name, answered_by={"Qwen/Qwen2.5-3B-Instruct": 1})
+        run = json.loads(path.read_text(encoding="utf-8"))
+        run["model"] = "transformers/Qwen/Qwen2.5-3B-Instruct"
+        run["reader"] = reader_block
+        path.write_text(json.dumps(run), encoding="utf-8")
+        return path
+
+    a = run_file("a.json", reader)
+    same = run_file("b.json", dict(reader))
+    other_gpu = run_file("c.json", {**reader, "gpu": "NVIDIA A100-SXM4-40GB"})
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(a), "--b", str(same)])
+    pairing.main()
+    monkeypatch.setattr(sys, "argv", ["pair", "--a", str(a), "--b", str(other_gpu)])
+    with pytest.raises(SystemExit, match="readers differ"):
         pairing.main()
