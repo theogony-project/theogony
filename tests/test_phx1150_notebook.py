@@ -269,3 +269,67 @@ def test_the_notebook_cuts_a_torn_row_before_the_reader_resumes(tmp_path: Path) 
     only.write_bytes(b'{"i": 0, "ans')
     whole_lines(only)
     assert only.read_bytes() == b"", "a file of one torn row is emptied and answered again"
+
+
+def _last_code_cell() -> str:
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    return "".join([c for c in nb["cells"] if c["cell_type"] == "code"][-1]["source"])
+
+
+def test_the_pack_cell_needs_nothing_an_earlier_cell_defines() -> None:
+    """Run alone in a fresh session, the last cell must still pack what is on
+    Drive. On 2026-12-09 it was run that way and stopped on a name only the
+    clone cell sets."""
+    import builtins
+
+    tree = ast.parse(_last_code_cell())
+    defined = set(dir(builtins))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            defined.add(node.id)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            defined.update((a.asname or a.name).split(".")[0] for a in node.names)
+        elif isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            defined.add(node.name)
+        elif isinstance(node, ast.arg):
+            defined.add(node.arg)
+    used = {
+        node.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+    }
+    assert used <= defined, f"names only an earlier cell defines: {sorted(used - defined)}"
+    assert f'W = pathlib.Path("{_config()["WORK"]}")' in _last_code_cell()
+
+
+def test_the_pack_cell_packs_finished_and_partial_passes(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import gzip
+    import types
+    import zipfile
+
+    work, content = tmp_path / "drive", tmp_path / "content"
+    (work / "answers").mkdir(parents=True)
+    (work / "logs").mkdir()
+    content.mkdir()
+    with gzip.open(work / "answers" / "hotpotqa_A.jsonl.gz", "wt", encoding="utf-8") as fh:
+        fh.write(json.dumps({"envs": ["Tesla T4 | torch 2 | transformers 5"], "dtype": "float16"}))
+        fh.write("\n")
+    (work / "answers" / "hotpotqa_B.jsonl.gz.partial").write_text('{"i": 0}\n{"i": 1}\n')
+    (work / "logs" / "setup.log").write_text("cloned\n")
+    downloaded: list[str] = []
+    colab = types.ModuleType("google.colab")
+    colab.drive = types.SimpleNamespace(mount=lambda path: None)  # type: ignore[attr-defined]
+    colab.files = types.SimpleNamespace(download=downloaded.append)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
+    monkeypatch.setitem(sys.modules, "google.colab", colab)
+    source = (
+        _last_code_cell().replace(_config()["WORK"], str(work)).replace("/content", str(content))
+    )
+    exec(compile(source, "pack_cell", "exec"), {})  # a fresh session: no earlier cell's names
+    assert downloaded == [str(content / "phx1150_results.zip")]
+    meta = json.loads((work / "meta.json").read_text())
+    assert meta["commit"] is None
+    assert meta["passes"]["hotpotqa_A.jsonl.gz"]["finished"] is True
+    assert meta["passes"]["hotpotqa_B.jsonl.gz.partial"] == {"finished": False, "rows": 2}
+    names = set(zipfile.ZipFile(downloaded[0]).namelist())
+    assert {"answers/hotpotqa_B.jsonl.gz.partial", "logs/setup.log", "meta.json"} <= names
