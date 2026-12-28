@@ -2,6 +2,8 @@
 
 **Status:** OPERATIVE. Supersedes §13 of `mesh_native_lm_brief.md` as the executable sprint document for the PoC pass. §13 remains as the architecture-level description; this brief is the day-by-day handoff to Talos.
 
+**Status note (2026-12-28, PHX-1151):** the pass this brief plans was not measured. The result files committed under its names hold no model output ([`../research/mnlm/poc_legacy/README.md`](../research/mnlm/poc_legacy/README.md)); the decision criteria below have not been met or missed.
+
 **Filed by:** Hesiod  
 **Date:** 2026-05-11  
 **Parent document:** [mesh_native_lm_brief.md](mesh_native_lm_brief.md) §13  

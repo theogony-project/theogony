@@ -15,7 +15,11 @@ Runs the entire PoC evaluation stack in order:
 5. Mini-MuSiQue evaluation
 6. Mini-Monkey-3 rating sheet generation
 
-All results are written to docs/research/mnlm/poc/.
+All output is written to docs/research/mnlm/poc/.
+
+Steps 2, 3 and 5 are stubs and measure nothing (PHX-1151): the direction is not
+read from the model, the reward comes from random candidates and a formula, and
+the answers are drawn at random. Their output says so. Step 6 writes a blank form.
 """
 from __future__ import annotations
 
@@ -114,7 +118,8 @@ def main() -> None:
         m3 = MiniMonkey3()
         m3.generate_rating_sheet()
 
-    print("\nDone. All results in docs/research/mnlm/poc/")
+    print("\nDone. Output in docs/research/mnlm/poc/.")
+    print("Mini-DBB-20, Phase B and Mini-MuSiQue are stubs and measured nothing (PHX-1151).")
 
 
 def _generate_reward_plot() -> None:

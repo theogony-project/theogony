@@ -1,5 +1,10 @@
 # Mini-Monkey-3 Results
 
+> **Not a measurement (PHX-1151, 2026-12-28).** Nobody rated anything. The scores below are the fixture of a
+> unit test, `pid % 4` for `rater_a` and `(pid + 1) % 4` for `rater_b` (`tests/mnlm/test_monkey3.py`), which
+> wrote its summary to this directory on every run; `rater_a` and `rater_b` are not people, and no model output
+> existed to rate. The mean of 1.60 and the agreement of 80% follow from the arithmetic. Do not cite them.
+
 - **Pairs evaluated**: 10
 - **Raters**: rater_a, rater_b
 - **Overall mean score**: 1.60 / 3

@@ -1,5 +1,7 @@
 {
-  "model": "Qwen/Qwen2.5-1.5B-Instruct (MNLM)",
+  "status": "not_measured",
+  "status_note": "Not a measurement (PHX-1151, 2026-12-28). No model answered: MiniMuSiQue.evaluate_mnlm drew each answer from random.Random(42), right with probability 0.7, and the questions' gold answers are placeholders (Concept-000 ...). Until this note the field `model` said 'Qwen/Qwen2.5-1.5B-Instruct (MNLM)'.",
+  "model": null,
   "num_questions": 50,
   "overall_accuracy": 0.66,
   "overall_correct": 33,

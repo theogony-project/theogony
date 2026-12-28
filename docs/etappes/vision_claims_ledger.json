@@ -2500,7 +2500,7 @@
   "source": "TARGET_ARCHITECTURE.md:149-150",
   "kind": "empirical-question",
   "load_bearing": true,
-  "evidence": "No number exists (what_gen1_promises.md:146-152; PHX-1035 blocked on H100, no YAML). Legacy Gen-1 PoC: DBB-20 22/40 = 0.55 (docs/research/mnlm/poc_legacy/mini_dbb20_results.json), which mnlm_poc_brief.md:310 defines as indistinguishable from chance; poc_run_report.md is an unfilled template; mini_monkey3_results.md scores are the test fixture pid%4 / (pid+1)%4 (tests/mnlm/test_monkey3.py:31-32), not human ratings. The falsifier has a known false-positive channel (Llama knows Wikipedia) with controls only on paper (mesh_native_lm_brief.md:655-658).",
+  "evidence": "No number exists (what_gen1_promises.md:146-152; PHX-1035 blocked on H100, no YAML). Legacy Gen-1 PoC: DBB-20 22/40 = 0.55 (docs/research/mnlm/poc_legacy/mini_dbb20_results.json), which mnlm_poc_brief.md:312 defines as indistinguishable from chance; corrected 2026-12-28 (PHX-1151): no measurement either, the runner returned no primitives and 22/40 is the answer key's share of a_to_b; poc_run_report.md is an unfilled template; mini_monkey3_results.md scores are the test fixture pid%4 / (pid+1)%4 (tests/mnlm/test_monkey3.py:31-32), not human ratings. The falsifier has a known false-positive channel (Llama knows Wikipedia) with controls only on paper (mesh_native_lm_brief.md:655-658).",
   "status": "open"
  },
  {

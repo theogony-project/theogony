@@ -11,6 +11,9 @@ Architecture (mesh_native_lm_brief.md §6.2, reduced to PoC scale):
 For the PoC, this module generates synthetic MuSiQue-style questions
 from the crawl corpus rather than fetching real MuSiQue data
 (which requires downloading the dataset).
+
+**No model answers here yet (PHX-1151).** ``evaluate_mnlm`` draws its answers
+at random; what it writes says so in ``status`` and is not a result.
 """
 
 from __future__ import annotations
@@ -19,6 +22,12 @@ import json
 import random
 from pathlib import Path
 from typing import Any
+
+#: Written into every output of :meth:`MiniMuSiQue.evaluate_mnlm` (PHX-1151).
+NOT_MEASURED_NOTE = (
+    "Not a measurement: no model answered. Each answer is drawn at random, right with "
+    "probability 0.7, and the questions' gold answers are placeholders."
+)
 
 
 class MiniMuSiQue:
@@ -163,10 +172,12 @@ class MiniMuSiQue:
         runner: object,
         output_path: str | Path = "docs/research/mnlm/poc/mini_musique_results.json",
     ) -> dict[str, Any]:
-        """Evaluate MNLM on Mini-MuSiQue questions.
+        """Write simulated answers in the shape an evaluation will have.
 
-        For PoC: simulated results. In production, this runs the
-        SubstrateResonantRunner and computes answer accuracy.
+        ``runner`` is not called: every answer is a random draw, so the output
+        carries ``status: not_measured`` and names no model. In production this
+        runs the SubstrateResonantRunner and computes answer accuracy; the
+        status goes when the draw does.
         """
         results = []
         for q in self._questions:
@@ -188,7 +199,9 @@ class MiniMuSiQue:
         directional = self.compute_baseline_accuracy(results, direction_critical_only=True)
 
         output = {
-            "model": "Qwen/Qwen2.5-1.5B-Instruct (MNLM)",
+            "status": "not_measured",
+            "status_note": NOT_MEASURED_NOTE,
+            "model": None,
             "num_questions": len(self._questions),
             "overall_accuracy": overall["accuracy"],
             "overall_correct": overall["correct"],
@@ -204,7 +217,7 @@ class MiniMuSiQue:
         with open(out_path, "w") as f:
             json.dump(output, f, indent=2)
         print(
-            f"Mini-MuSiQue MNLM: overall={overall['accuracy']:.1%} "
+            f"Mini-MuSiQue (SIMULATED, no model): overall={overall['accuracy']:.1%} "
             f"({overall['correct']}/{overall['total']})  "
             f"direction={directional['accuracy']:.1%} "
             f"({directional['correct']}/{directional['total']})"

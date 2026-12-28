@@ -10,7 +10,7 @@ This directory holds the next generation of the PoC, run against the MESH substr
 
 ## What stays from the Gen-1 PoC
 
-- **The three-stage falsifier** (DBB → MuSiQue → Monkey-3) is the right shape and binding for this track too. See [`../poc_legacy/poc_run_report.md`](../poc_legacy/poc_run_report.md) for the Gen-1 baseline numbers and [`../../../etappes/mesh_native_lm_brief.md`](../../../etappes/mesh_native_lm_brief.md) §6 for the canonical specification.
+- **The three-stage falsifier** (DBB → MuSiQue → Monkey-3) is the right shape and binding for this track too. There are no Gen-1 baseline numbers: none of the three stages was measured there ([`../poc_legacy/README.md`](../poc_legacy/README.md), corrected 2026-12-28, PHX-1151). See [`../../../etappes/mesh_native_lm_brief.md`](../../../etappes/mesh_native_lm_brief.md) §6 for the canonical specification of the stages.
 - **The two-phase training shape:** Phase A representation pretraining → Phase B Micro-GRPO with SA-alignment.
 - **The 200-article Wikipedia corpus** at `../poc_legacy/corpus_200.json` is a reasonable starting size; whether to reuse it, replace it, or expand it is operator discretion at the time of the first run.
 
@@ -36,7 +36,7 @@ Steps S1–S3 produce the substrate over which the new MNLM PoC trains and evalu
 - `phase_a_loss.jsonl` — Phase-A training trace against the new substrate.
 - `phase_b_reward.jsonl` — Phase-B Micro-GRPO reward curve.
 - `dbb20_results_mesh.json`, `musique_results_mesh.json`, `monkey3_results_mesh.md` — the three-stage falsifier results against the new substrate.
-- `comparison_vs_legacy.md` — explicit before-and-after numbers vs. the Gen-1 baseline in `../poc_legacy/`.
+- No `comparison_vs_legacy.md`: `../poc_legacy/` holds no measured figure to compare against (PHX-1151). The baselines are the ones of the brief's §6: text retrieval, the frozen mesh, the closed book.
 
 ## Storage hygiene
 
@@ -44,7 +44,7 @@ The `mesh_inputs/` style scratch directory under `poc_legacy/` accumulated ~500 
 
 ## Open questions for the first run
 
-- Which 200 (or N) articles? Reusing `../poc_legacy/corpus_200.json` enables direct comparison; using a fresh corpus avoids confounders from the Gen-1 doctrine bias.
+- Which 200 (or N) articles? Reusing `../poc_legacy/corpus_200.json` saves choosing one, and buys no comparison (nothing was measured on it, PHX-1151); using a fresh corpus avoids confounders from the Gen-1 doctrine bias.
 - Which embedding model for `semantic_vector` (the Gen-1 PoC used a smaller model; BGE-M3 class is the doctrine default but expensive at PoC scale).
 - Which frame-encoder bootstrap (a heuristic cue-word extractor at first, or a contrastively-trained small encoder once labelled frame pairs exist).
 - What is the right Phase-B reward shape now that three-factor learning is doctrine — does the SA-alignment term subsume the eligibility trace term, or are they complementary?
