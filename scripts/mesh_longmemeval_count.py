@@ -12,7 +12,8 @@ material is (`--typed-chars`, `--sources-chars`: PHX-1150's typed Constellation,
 and that with five of these paragraphs).
 
 A chat paragraph may yield a shorter reading than an encyclopaedia paragraph of
-its length; the registered pilot measures that before the rest is paid for.
+its length; the registered pilot measures that before the rest is paid for. It
+did (2026-12-28): 0.91 times this estimate per paragraph.
 """
 
 from __future__ import annotations

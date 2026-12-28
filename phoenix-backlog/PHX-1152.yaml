@@ -1,7 +1,7 @@
 id: PHX-1152
 category: evaluation
 priority: high
-status: open
+status: in_progress
 generation_target: MESH — answers from knowledge that changes and is spread over sources
 title: "The mesh on knowledge that changes over time and is spread over several sources: LongMemEval, registered before any run"
 filed_by: Claude Code (2026-12-28)
@@ -192,8 +192,47 @@ acceptance: >
   every figure; a null counts. If the human declines the cost, the ticket
   stays open with this registration.
 resolution: >
-  Not measured. Registered 2026-12-28 with the adapter and the count; waits
-  for the human's go-ahead on the cost.
+  Not measured: no expectation has been judged and no question asked. The
+  registration above is as it was committed in 095efd7, before the pilot.
+
+  Pilot, 2026-12-28, approved by the human at 1 USD, run from 04d8d25
+  (scripts/mesh_longmemeval_run.py, the reading and building half of the
+  runner). Report data/run_reports/phx1152/pilot/report.json, sha256
+  2954c406626285bed4ee937485dedef9ab9b2395acc6480cee3de846788b67b1; readings,
+  sha256 fdd0fa7e781824f6c1421c3eca4a2fe4ce6cca6456cf4a36f93b53b82e706df9.
+  Neither stop rule was met:
+  - 0.4962 USD for 569 paragraphs, 0.00087 each, 0.91 times the estimate;
+    served by deepseek-flash. One more call of 0.0009 USD looked at a failure.
+  - 3 paragraphs (0.5%) could not be read in three attempts each. All three
+    are parts of one pasted article on China's covid policy, in a filler
+    session. In the call that was looked at, the provider billed 1,428 output
+    tokens and returned an empty text. Why is not known.
+  Reported, not judged:
+  - All ten typed prompts carry a date, and all ten the date of an evidence
+    session.
+  - The meshes hold 2 `supersedes` edges and 7 `contradicts` edges, all read
+    from filler sessions. None of the four replaced facts produced one.
+  - 13% of a Constellation's edges touch "the user" (11.5% to 15%).
+  - Of the 500 entities the ten typed prompts list, 36 are days and 15 are
+    times of day, which the date in the paragraph's text put there, and 20 are
+    "user" and "chat session".
+  - Every evidence session is shown on 7 of 10 questions by sources, on 9 by
+    passages@typed and by passages@sources, on 10 by history. Ten questions
+    decide nothing.
+  - Mean prompt characters: typed 6,814, passages@typed 7,575 (11% more),
+    sources 12,918, passages@sources 13,625 (5% more), history 69,218. "At
+    least as long" by whole paragraphs favours the passages by that much,
+    mostly in (E4).
+  The rest, repriced with these figures, off-peak: reading 16.26 USD for
+  18,648 paragraphs (about 90 minutes at the pilot's rate), answering 1.66,
+  judging and its check about 0.12; together about 18.0. The account held
+  18.71 USD after the pilot. Building the other 334 histories takes about
+  three hours.
+remaining: >
+  The human's go-ahead on about 18.0 USD off-peak. Then stages 2 and 3 as
+  registered: read and build the other 334 histories, with a build that
+  resumes; ask the six arms; the judge, its check and the verdicts on (E1) to
+  (E5), in an etappe. The runner's answering half and the judge are not built.
 relates_to:
   - PHX-1107   # contradiction and time in the data model; seven contradictions
   - PHX-1118   # accrual appends undated, up to 500 characters
@@ -207,4 +246,5 @@ linked_docs:
   - docs/etappes/fair_passages_and_prior.md
 linked_scripts:
   - scripts/mesh_longmemeval_count.py
+  - scripts/mesh_longmemeval_run.py
   - scripts/mesh_qa_constellation.py
