@@ -38,9 +38,20 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from theogony.mesh.eval.qa_answers import QAAnswerResult, _normalise, build_context
-from theogony.mesh.eval.qa_mesh import QAJob, prompt_sha256, system_prompt
+from theogony.mesh.eval.qa_mesh import (
+    QAJob,
+    SourceIndex,
+    build_qa_jobs,
+    matched_passage_k,
+    passage_length_curve,
+    prompt_sha256,
+    system_prompt,
+)
 from theogony.mesh.eval.qa_retrieval import QAPassage, QAQuestion
+from theogony.mesh.runtime.oneiros_tick import MeshRuntime
 
 RELEASE_URL = (
     "https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/"
@@ -65,6 +76,12 @@ MAX_PARAGRAPH_CHARS = 2000
 #: offered to all of them alike. The reply is scored by `declined`.
 DECLINE = "If you cannot tell the answer, reply UNKNOWN."
 HISTORY_ARM = "history_yn"
+TYPED_ARM, SOURCES_ARM = "constellation_typed_yn", "constellation_sources_yn"
+#: The passages arm, once at the length of each mesh arm.
+PASSAGES_AT = {
+    TYPED_ARM: "passages_long_yn@typed",
+    SOURCES_ARM: "passages_long_yn@sources",
+}
 
 
 @dataclass
@@ -345,6 +362,61 @@ def history_job(history: HistoryQuestion) -> QAJob:
     )
 
 
+def history_jobs(
+    history: HistoryQuestion,
+    runtime: MeshRuntime,
+    passage_vectors: np.ndarray,
+    query_vector: Sequence[float],
+) -> list[QAJob]:
+    """The six registered prompts of one history, from the mesh read from it.
+
+    Retrieval is at `retrieve()`'s defaults. Each passages arm takes the fewest
+    nearest paragraphs whose prompt is at least as long as the mesh arm's it is
+    paired with, chosen for this question and not for the mean of a run.
+    """
+    questions, passages = [history.question], history.passages
+
+    def embed(_text: str) -> Sequence[float]:
+        return query_vector
+
+    runtime.rebuild_csr()
+    jobs = build_qa_jobs(
+        runtime,
+        embed,
+        questions,
+        passages,
+        None,
+        arms=("closed_book", TYPED_ARM, SOURCES_ARM),
+        source_index=SourceIndex.from_runtime(runtime),
+    )
+    curve = passage_length_curve(
+        passage_vectors, [query_vector], questions, passages, max_k=len(passages)
+    )
+    for paired in list(jobs[1:]):
+        k = matched_passage_k(curve, len(paired.prompt))
+        if k is None:
+            raise ValueError(
+                f"{history.question.qid}: the whole history is shorter than the material of "
+                f"{paired.result.arm}, so no number of paragraphs reads as much"
+            )
+        (job,) = build_qa_jobs(
+            runtime,
+            embed,
+            questions,
+            passages,
+            passage_vectors,
+            arms=("passages_long_yn",),
+            long_passage_k=k,
+        )
+        jobs.append(replace(job, result=replace(job.result, arm=PASSAGES_AT[paired.result.arm])))
+    return [with_decline(job) for job in (*jobs, history_job(history))]
+
+
+def shown_passages(history: HistoryQuestion, job: QAJob) -> list[int]:
+    """The paragraphs a prompt shows, read off the prompt itself."""
+    return [p.idx for p in history.passages if p.text in job.prompt]
+
+
 def declined(answer: str) -> bool:
     """Whether a reply is the one `DECLINE` asks for, and nothing beside it."""
     return _normalise(answer) == "unknown"
@@ -355,15 +427,20 @@ __all__ = [
     "HISTORY_ARM",
     "MAX_PARAGRAPH_CHARS",
     "MEASURED_TYPES",
+    "PASSAGES_AT",
     "RELEASE_SHA256",
     "RELEASE_URL",
+    "SOURCES_ARM",
+    "TYPED_ARM",
     "HistoryQuestion",
     "declined",
     "gold_forms",
     "history_job",
+    "history_jobs",
     "history_question",
     "load_histories",
     "session_paragraphs",
     "session_time",
+    "shown_passages",
     "with_decline",
 ]

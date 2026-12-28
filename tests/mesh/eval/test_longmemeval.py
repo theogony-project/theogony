@@ -19,11 +19,8 @@ import pytest
 from theogony.mesh.eval import longmemeval as lme
 from theogony.mesh.eval.qa_answers import best_over_golds
 from theogony.mesh.eval.qa_mesh import (
-    build_qa_jobs,
     ingest_cached_readings,
-    matched_passage_k,
     paragraph_of,
-    passage_length_curve,
     prompt_sha256,
     reading_key,
     unit_rows,
@@ -210,7 +207,11 @@ def _reading(count: str) -> dict[str, Any]:
 
 def test_the_shipped_reader_and_harness_take_a_history_as_it_is(tmp_path: Path) -> None:
     """Read, retrieved and asked with no model: every arm the ticket registers."""
-    history = lme.history_question(_row(question="How many bikes, the Brompton included?"))
+    row = _row(question="How many bikes, the Brompton included?")
+    for session in row["haystack_sessions"]:
+        if not any(turn.get("has_answer") for turn in session):
+            session.append(_turn("user", "I went for a walk by the river again. " * 40))
+    history = lme.history_question(row)
     texts = [p.text for p in history.passages]
     readings = {reading_key(texts[0]): _reading("three"), reading_key(texts[2]): _reading("four")}
     runtime = MeshRuntime(tmp_path / "mesh", semantic_dim=8, frame_dim=8)
@@ -218,43 +219,35 @@ def test_the_shipped_reader_and_harness_take_a_history_as_it_is(tmp_path: Path) 
     assert (report.paragraphs, report.hits, report.misses) == (3, 2, 1)
 
     vectors = unit_rows(np.eye(3, 8, dtype=np.float32) + 0.1)
-    query = [1.0] + [0.0] * 7
-    q = history.question
-    mesh_jobs = build_qa_jobs(
-        runtime,
-        lambda _text: query,
-        [q],
-        history.passages,
-        None,
-        arms=("closed_book", "constellation_typed_yn", "constellation_sources_yn"),
-        source_index=_source_index(runtime),
-    )
-    sources = mesh_jobs[2]
-    curve = passage_length_curve(vectors, [query], [q], history.passages, max_k=3)
-    k = matched_passage_k(curve, 200)
-    assert k is not None
-    passage_jobs = build_qa_jobs(
-        runtime,
-        lambda _text: query,
-        [q],
-        history.passages,
-        vectors,
-        arms=("passages_long_yn",),
-        long_passage_k=k,
-    )
-    assert "the user owns Brompton" in sources.prompt
-    assert "2023-05-27 (Saturday)" in sources.prompt and "date" not in mesh_jobs[1].prompt
-    jobs = [lme.with_decline(j) for j in (*mesh_jobs, *passage_jobs, lme.history_job(history))]
+    jobs = lme.history_jobs(history, runtime, vectors, [1.0] + [0.0] * 7)
+    by_arm = {j.result.arm: j for j in jobs}
+    assert list(by_arm) == [
+        "closed_book",
+        lme.TYPED_ARM,
+        lme.SOURCES_ARM,
+        "passages_long_yn@typed",
+        "passages_long_yn@sources",
+        lme.HISTORY_ARM,
+    ]
+    assert "the user owns Brompton" in by_arm[lme.SOURCES_ARM].prompt
+    assert "2023-05-27 (Saturday)" in by_arm[lme.SOURCES_ARM].prompt
     assert all(j.system.endswith(lme.DECLINE) for j in jobs)
     assert all(j.result.prompt_sha256 == prompt_sha256(j.system, j.prompt) for j in jobs)
-    assert len({j.result.prompt_sha256 for j in jobs}) == len(jobs)
-    whole = jobs[-1]
-    assert whole.result.arm == lme.HISTORY_ARM
+    for mesh_arm, passages_arm in lme.PASSAGES_AT.items():
+        assert len(by_arm[passages_arm].prompt) >= len(by_arm[mesh_arm].prompt)
+    whole = by_arm[lme.HISTORY_ARM]
     assert [whole.prompt.index(t) for t in texts] == sorted(whole.prompt.index(t) for t in texts)
+    # The ceiling reads what stands in the prompt: the typed arm shows no
+    # paragraph, the sources arm the two whose readings the mesh holds.
+    shown = {arm: lme.shown_passages(history, job) for arm, job in by_arm.items()}
+    assert shown[lme.TYPED_ARM] == [] and shown[lme.HISTORY_ARM] == [0, 1, 2]
+    assert shown[lme.SOURCES_ARM] == [0, 2] and history.evidence_held(shown[lme.SOURCES_ARM])
 
 
-def _source_index(runtime: MeshRuntime) -> Any:
-    from theogony.mesh.eval.qa_mesh import SourceIndex
-
-    runtime.rebuild_csr()
-    return SourceIndex.from_runtime(runtime)
+def test_a_history_too_short_to_match_is_refused_not_reported_as_equal(tmp_path: Path) -> None:
+    history = lme.history_question(_row(question="How many bikes, the Brompton included?"))
+    readings = {reading_key(p.text): _reading("many " * 200) for p in history.passages}
+    runtime = MeshRuntime(tmp_path / "mesh", semantic_dim=8, frame_dim=8)
+    asyncio.run(ingest_cached_readings(runtime, history.passages, readings))
+    with pytest.raises(ValueError, match="no number of paragraphs"):
+        lme.history_jobs(history, runtime, unit_rows(np.eye(3, 8) + 0.1), [1.0] + [0.0] * 7)
