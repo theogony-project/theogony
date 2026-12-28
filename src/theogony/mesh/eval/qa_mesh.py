@@ -276,7 +276,8 @@ def base_arm(arm: str) -> str:
 
 def unit_rows(vectors: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-    return vectors / np.where(norms == 0.0, 1.0, norms)
+    unit: np.ndarray = vectors / np.where(norms == 0.0, 1.0, norms)
+    return unit
 
 
 def nearest_passages(passage_vectors: np.ndarray, query: Sequence[float], k: int) -> list[int]:

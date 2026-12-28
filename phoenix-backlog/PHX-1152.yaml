@@ -1,0 +1,250 @@
+id: PHX-1152
+category: evaluation
+priority: high
+status: in_progress
+generation_target: MESH — answers from knowledge that changes and is spread over sources
+title: "The mesh on knowledge that changes over time and is spread over several sources: LongMemEval, registered before any run"
+filed_by: Claude Code (2026-12-28)
+created_at: 2026-12-28
+description: >
+  Every answer benchmark in the record (2WikiMultihopQA, HotpotQA) asks about
+  a corpus that never changes. On 2Wiki the typed Constellation leads five
+  passages (52.1% against 44.8%, PHX-1150), on HotpotQA it trails them (45.0%
+  against 54.9%), and on equal terms the best 2Wiki lead shrank to 0.7 points
+  (PHX-1131). What the vision claims beyond retrieval is time, contradiction,
+  provenance and synthesis across sources. The record measures those on seven
+  contradictions (PHX-1107) and nowhere else. This ticket registers a
+  measurement of the first and the last. No paid call has been made for it.
+
+  THE DATA. LongMemEval (Wu et al., arXiv 2410.10813, ICLR 2025), MIT licence,
+  huggingface.co/datasets/xiaowu0162/longmemeval-cleaned at revision
+  98d7416c24c778c2fee6e6f3006e7a073259d48f, longmemeval_s_cleaned.json, 277
+  MB, sha256 d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442,
+  under data/raw/longmemeval/ (not committed). Each question has its own
+  history of dated chat sessions, about 48 of them. Three of its six types are
+  measured: knowledge-update (a fact is later replaced; 72 answerable
+  questions), temporal-reasoning (the answer needs the sessions' dates; 127)
+  and multi-session (the answer is spread over up to six sessions; 121). That
+  is 320 answerable questions and 24 that nothing in the history answers. The
+  three single-session types ask one session for one fact, or for a
+  preference, and are left out.
+
+  Counted on the file, and settled in the adapter
+  (src/theogony/mesh/eval/longmemeval.py) before any answer was seen:
+  - One history is one mesh. Two users' "my car" are different cars.
+  - Every arm reads the user's turns only. They hold the evidence on 319 of
+    the 320 questions; the assistant's turns are seven eighths of the text.
+    344 histories give 19,217 paragraphs, 55.9 per question, 65,100
+    characters (about 19,500 tokens) per history, at most 125,000. The same
+    histories with the assistant's turns average 489,000 characters.
+  - Sessions are read in the order of their dates. The release calls them
+    sorted; for knowledge-update and temporal-reasoning they are not.
+  - A paragraph's date stands in its text, "On 2023-05-25 (Thursday) at 20:21,
+    the user said: ...", because nothing else would carry it to an answer (gap
+    1 below). Every arm reads the same dated paragraphs.
+  - The question carries the day it was asked on.
+  - The key's alternatives, which the release writes as prose, are accepted
+    forms. A form of at most five words exists on 121 of 121 multi-session,
+    104 of 127 temporal and 67 of 72 update questions.
+
+  WHAT THE SUBSTRATE CANNOT REPRESENT TODAY. Read from the code; nothing here
+  was built or changed for this ticket.
+  1. No path keeps the date of a source. `SourceProvenance.extracted_at` is
+     the time of the read, and `mesh ingest` takes no date. A date can stand
+     only in the title or anchor, which are never rendered, or in the text.
+  2. An edge's `valid_from` is `born_at`, also the time of the read, and
+     `valid_to` has no writer. The comment in mesh/schemas.py that a
+     `supersedes` edge sets it describes something no code does.
+  3. `supersedes` is written only when one paragraph itself says that
+     something was replaced. No pass compares two paragraphs for it. The
+     contradiction pass writes only the symmetric `contradicts`, between
+     chunks, which no Constellation shows; its adjudicator is worded for Greek
+     myth and its functional relations are kinship.
+  4. A Constellation's edge carries a descriptor and a weight, not its kind,
+     stance or validity. `temporal_vector` is never written, frame routing is
+     off by default, and `retrieve()` takes no date.
+  5. Accrual appends a later mention to a description undated and stops at 500
+     characters, so on a much-mentioned entity the newest statement is the one
+     that is dropped.
+  6. In first-person text "the user" is one node that every relation touches.
+
+  THE ARMS. The same 344 questions in every arm, deepseek-chat by
+  `build_named_llm` with no fallback, `retrieve()` and reader defaults, one
+  mesh per question. Every material arm carries the yes/no sentence of
+  PHX-1113, and every arm the sentence "If you cannot tell the answer, reply
+  UNKNOWN."
+  - closed_book.
+  - typed: `constellation_typed_yn`, the typed Constellation.
+  - sources: `constellation_sources_yn`, the same with the paragraphs of its
+    seed-touching entities beneath it, five at most.
+  - passages@typed and passages@sources: `passages_long_yn`, the nearest
+    paragraphs, with k chosen per question as the smallest whose prompt is at
+    least as long as the typed arm's, and the sources arm's
+    (`matched_passage_k`).
+  - history: `history_yn`, the whole history in its order.
+  Ceilings, reported per arm and type: `gold_in_context` on the 68 questions
+  whose answer stands in the evidence as more than a number (30 update, 32
+  temporal, 6 multi-session), and on all 320 `evidence_held`, whether every
+  evidence session is among the paragraphs an arm shows. The typed arm shows
+  no paragraphs and has the first only.
+
+  THE SCORE. An answer is correct if it matches an accepted form exactly
+  (SQuAD normalisation), or if the judge says so. The release scores with a
+  gpt-4o judge, because most of its answers have many right wordings; this
+  judge is deepseek-chat, the model that answers, so the figures do not
+  compare with the paper's. It sees the question, the key's answer and the reply, never the arm, and is
+  asked only where exact match fails and the reply is not UNKNOWN. Its system
+  prompt, in full:
+  "You grade a short answer against a reference. Reply with exactly one word,
+  yes or no. Reply yes if the answer states what the reference states, in any
+  wording or unit, or states more without contradicting it. Reply no if it
+  states something else, gives only part of what the reference gives, or
+  declines to answer. If the reference is a number of days, weeks or months
+  and the answer is off by one, reply yes. If the answer gives an earlier
+  value together with the reference's current value, reply yes."
+  The judge is checked first on 320 right replies (each key's own answer) and
+  320 wrong ones (the answer of the next question of the same type). If it
+  errs on more than 16 of either, its verdicts are not used and exact match
+  alone decides. Exact match is reported beside every figure, and a verdict
+  below is undecided if exact match alone shows the opposite sign with
+  p < 0.05.
+
+  THE EXPECTATIONS. Two-sided sign test on paired answerable questions, one
+  sitting. (E2) and (E3) are what the vision claims, and the record gives them
+  little support. (E4) is what the gaps above predict.
+  (E1) The questions cannot be answered without the history: closed_book is
+  correct on at most 15% of the 320. Contradicted above 15%.
+  (E2) Time and synthesis, pooled: sources beats passages@sources on the 320.
+  Met if the difference is positive with p < 0.05. Contradicted if it is zero
+  or negative. Undecided if it is positive with p >= 0.05.
+  (E3) Synthesis: the same comparison on the 121 multi-session questions, by
+  the same rule.
+  (E4) Without the dated paragraphs the mesh does not hold which statement is
+  the current one: typed trails passages@typed on the 199 knowledge-update and
+  temporal-reasoning questions. Met if the difference is negative with
+  p < 0.05. Contradicted if it is zero or positive. Undecided if it is
+  negative with p >= 0.05.
+  (E5) At this length reading everything is better than choosing: history
+  beats sources on the 320. Met if the difference is positive with p < 0.05.
+  Contradicted if it is zero or negative. Undecided otherwise.
+  What the test can see, if a quarter of the pairs are discordant: 6.2 points
+  on the 320, 8.0 on the 199, 9.9 on the 121, 13.9 on the 72 update questions
+  alone. A smaller effect ends as undecided, not as a tie. Each type is
+  reported on its own and judged only where an expectation names it. The 24
+  unanswerable questions are reported as the share each arm declines and not
+  judged.
+
+  THE CONSEQUENCES, written first. No default changes in any case.
+  - (E1) contradicted: the questions are partly guessable, and every figure is
+    reported a second time on those closed_book gets wrong.
+  - (E2) or (E3) met: the record may say that the mesh beats passages of equal
+    length on knowledge that changes, or is spread over sessions, with the
+    figure and "one reader, one sitting".
+  - (E2) contradicted: AGENTS.md, README.md and llms.txt say, where they list
+    what is not true yet, that on changing knowledge the mesh does not beat
+    passages of equal length.
+  - (E4) met, or (E2) contradicted: a ticket is filed for gaps 1 to 4 (a
+    source date on ingest, `valid_from` from it, a supersession pass across
+    paragraphs that sets `valid_to`, both rendered), measured on the same
+    cached readings, so only the answers are paid for again.
+  - (E4) contradicted: the typed rendering carries time without any of those
+    fields, and the ticket for them needs another reason.
+  - (E5) met: the record says that up to about 20,000 tokens the whole text in
+    context is the better choice, and names what each arm reads. (E5)
+    contradicted: it says that the mesh answers as well from a fraction of the
+    text.
+
+  THE COST, counted by scripts/mesh_longmemeval_count.py on the real file with
+  no model call, at DeepSeek's prices of 2026-11-10, off-peak / peak in USD
+  (peak is 01-04 and 06-10 UTC, Monday to Friday):
+  - All 344 questions: reading 18.51 / 37.02, answering 1.54 / 3.09, judging
+    at most 0.09 / 0.17; together 20.14 / 40.28.
+  - Knowledge-update alone 4.62 / 9.24, temporal-reasoning alone 7.72 /
+    15.47, multi-session alone 7.79 / 15.58.
+  The length of a reading is estimated by a fit on PHX-1144's readings, which
+  gives its two bills as 1.92 and 3.73 USD where 2.05 and 3.62 were paid. Chat
+  paragraphs may read differently; the pilot measures that. Built locally from
+  stand-in readings, a history's mesh takes about a minute at
+  `compact_every=10` (two minutes at the default of 200, same materials) and
+  12 MB, deleted once its prompts are written; two at a time, all 344 take
+  about three hours.
+
+  THE STAGES. Each has its own `--spend-limit-usd` and runs off-peak.
+  1. Pilot, limit 1 USD, estimated 0.56: read the 10 histories (569
+     paragraphs) of the first 4 knowledge-update, 3 temporal-reasoning and 3
+     multi-session answerable questions of the file, build their meshes and
+     prompts, ask nothing. It stops the measurement, and the human decides
+     again, if a paragraph costs more than 0.00144 USD (1.5 times the
+     estimate) or more than 5% of the paragraphs cannot be read. Reported and
+     not judged: how many typed prompts carry a date, how many `supersedes`
+     edges were written, and the share of a Constellation's edges that touch
+     "the user".
+  2. The other 334 histories, limit 20 USD, the ten readings kept.
+  3. The judge's check, the answers of the six arms and the judging, limit 3
+     USD.
+  Between the pilot and the answers only the runner may change; anything else
+  is an amendment, dated here before the answers are asked.
+  Not built yet: the runner that does this for one history after another, and
+  the judge. The adapter, its tests and the count are.
+acceptance: >
+  The five expectations judged as registered, in an etappe with the run files,
+  the judge's check, the ceilings per arm and type and exact match beside
+  every figure; a null counts. If the human declines the cost, the ticket
+  stays open with this registration.
+resolution: >
+  Not measured: no expectation has been judged and no question asked. The
+  registration above is as it was committed in 095efd7, before the pilot.
+
+  Pilot, 2026-12-28, approved by the human at 1 USD, run from 04d8d25
+  (scripts/mesh_longmemeval_run.py, the reading and building half of the
+  runner). Report data/run_reports/phx1152/pilot/report.json, sha256
+  2954c406626285bed4ee937485dedef9ab9b2395acc6480cee3de846788b67b1; readings,
+  sha256 fdd0fa7e781824f6c1421c3eca4a2fe4ce6cca6456cf4a36f93b53b82e706df9.
+  Neither stop rule was met:
+  - 0.4962 USD for 569 paragraphs, 0.00087 each, 0.91 times the estimate;
+    served by deepseek-flash. One more call of 0.0009 USD looked at a failure.
+  - 3 paragraphs (0.5%) could not be read in three attempts each. All three
+    are parts of one pasted article on China's covid policy, in a filler
+    session. In the call that was looked at, the provider billed 1,428 output
+    tokens and returned an empty text. Why is not known.
+  Reported, not judged:
+  - All ten typed prompts carry a date, and all ten the date of an evidence
+    session.
+  - The meshes hold 2 `supersedes` edges and 7 `contradicts` edges, all read
+    from filler sessions. None of the four replaced facts produced one.
+  - 13% of a Constellation's edges touch "the user" (11.5% to 15%).
+  - Of the 500 entities the ten typed prompts list, 36 are days and 15 are
+    times of day, which the date in the paragraph's text put there, and 20 are
+    "user" and "chat session".
+  - Every evidence session is shown on 7 of 10 questions by sources, on 9 by
+    passages@typed and by passages@sources, on 10 by history. Ten questions
+    decide nothing.
+  - Mean prompt characters: typed 6,814, passages@typed 7,575 (11% more),
+    sources 12,918, passages@sources 13,625 (5% more), history 69,218. "At
+    least as long" by whole paragraphs favours the passages by that much,
+    mostly in (E4).
+  The rest, repriced with these figures, off-peak: reading 16.26 USD for
+  18,648 paragraphs (about 90 minutes at the pilot's rate), answering 1.66,
+  judging and its check about 0.12; together about 18.0. The account held
+  18.71 USD after the pilot. Building the other 334 histories takes about
+  three hours.
+remaining: >
+  The human's go-ahead on about 18.0 USD off-peak. Then stages 2 and 3 as
+  registered: read and build the other 334 histories, with a build that
+  resumes; ask the six arms; the judge, its check and the verdicts on (E1) to
+  (E5), in an etappe. The runner's answering half and the judge are not built.
+relates_to:
+  - PHX-1107   # contradiction and time in the data model; seven contradictions
+  - PHX-1118   # accrual appends undated, up to 500 characters
+  - PHX-1131   # equal length and the same prompt sentence
+  - PHX-1127   # finding, not reading: ceilings beside answers
+  - PHX-1144   # the two bills the estimate is fitted on
+  - PHX-1150   # the prompts can be exported for a second reader
+  - PHX-1124   # spend limit and preflight
+linked_docs:
+  - docs/etappes/contradiction.md
+  - docs/etappes/fair_passages_and_prior.md
+linked_scripts:
+  - scripts/mesh_longmemeval_count.py
+  - scripts/mesh_longmemeval_run.py
+  - scripts/mesh_qa_constellation.py

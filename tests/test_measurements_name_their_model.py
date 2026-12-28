@@ -26,6 +26,7 @@ MEASUREMENTS = (
     "scripts/mesh_contradictions.py",
     "scripts/mesh_consolidate.py",
     "scripts/mesh_emergent_judge.py",
+    "scripts/mesh_longmemeval_run.py",
 )
 
 # What a script that calls a paid model contains: the project's provider
