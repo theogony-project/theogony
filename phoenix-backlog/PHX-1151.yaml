@@ -1,0 +1,57 @@
+id: PHX-1151
+category: evaluation-integrity
+priority: high
+status: done
+generation_target: docs/research/mnlm/ and the PoC evaluators in src/theogony/agents/mnlm/
+title: "The Gen-1 MNLM pre-study's falsifier results were committed as results and never measured"
+filed_by: Claude Code (2026-12-28, from a recap that looked for a measurement of the central bet)
+created_at: 2026-12-28
+description: >
+  docs/research/mnlm/poc_legacy/ holds the files of the pre-MESH MNLM PoC of
+  2026-05-11. Its README called them "the three-stage falsifier evaluations",
+  the binding brief called them valid as an "existence proof for the Gen-1
+  stack", and the README of the next PoC sent its reader there for "the Gen-1
+  baseline numbers". No model output was read or rated for any of the three:
+  - Mini-MuSiQue, 66% (33 of 50): `evaluate_mnlm` drew each answer with
+    `random.Random(42)`, right with probability 0.7, against placeholder gold
+    answers, and wrote "Qwen/Qwen2.5-1.5B-Instruct (MNLM)" as the model.
+  - Mini-DBB-20, 55% (22 of 40): the prediction is the parity of the number of
+    primitives; the runner returns a placeholder with none, so every
+    prediction is a_to_b and the figure is that answer's share of the key.
+  - Mini-Monkey-3, 1.60 of 3 by "2 raters": the scores are the fixture of
+    tests/mnlm/test_monkey3.py, pid % 4 and (pid + 1) % 4. The test wrote its
+    summary to the default path, so each run of the suite wrote it into
+    docs/research/mnlm/poc/.
+  - The Phase-B reward curve comes from random candidates ranked by a formula;
+    the trained parameters are never read when sampling.
+  - poc_run_report.md is the unfilled template.
+  Run again with no model, the evaluators and the fixture reproduce the three
+  files exactly. The code said "simulated" in docstrings; the output files did
+  not. The vision ledger had noted the fixture and the empty template in
+  September (docs/etappes/vision_claims_ledger.json, "Monkey 3"), and nothing
+  carried that to the documents that cite the files. README.md, llms.txt and
+  AGENTS.md never cited them.
+acceptance: >
+  Each file says in itself, where its format allows it, that it is not a
+  measurement; the directory's README says what every file is; no document
+  points to them as results or as a baseline; the stubs label their own
+  output; the test suite writes nothing under docs/research/.
+resolution: >
+  Done 2026-12-28. The figures stay as committed, with the label in front of
+  them; the JSONL logs and the PNG cannot carry one and are described in the
+  README's table. The Mini-MuSiQue file's `model` is null now. Corrected: the
+  brief (header and section 13), the sprint brief, the README of poc_mesh
+  (no Gen-1 baseline, so no comparison_vs_legacy.md) and the ledger row that
+  quoted the 55%. `MiniMuSiQue.evaluate_mnlm` and `MiniDBB20.evaluate` write
+  `status: not_measured`, Phase B's log rows carry `simulated: true`, and the
+  fixture test writes to tmp_path. tests/mnlm/test_prestudy_is_labelled.py
+  keeps the proof (the committed figures come out again with no model) and
+  the labels. Nothing was measured here, and the evaluators are still stubs:
+  the first PoC over the mesh has to replace the random draw and the parity
+  before it can report a figure.
+relates_to:
+  - PHX-1035   # the MNLM, whose brief cited the files
+  - PHX-1108   # refuted sentences with dated status notes, the same convention
+linked_scripts:
+  - scripts/run_mnlm_poc.py
+  - tests/mnlm/test_prestudy_is_labelled.py

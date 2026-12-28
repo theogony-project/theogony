@@ -1,5 +1,7 @@
 # Mini-Monkey-3 Rating Sheet
 
+> **Never filled in (PHX-1151, 2026-12-28).** The generated form: no model output was entered and nobody rated it.
+
 Rate each pair on a 0–3 Likert scale:
 
 - **0**: No correspondence — answer unrelated or hallucinated

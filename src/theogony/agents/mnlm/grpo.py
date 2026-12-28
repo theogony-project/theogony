@@ -150,7 +150,10 @@ class MicroGRPOTrainer:
         )
 
         start_time = time.monotonic()
-        print(f"Phase B micro-GRPO: {self._num_episodes} episodes, K={self._k}, device={device}")
+        print(
+            f"Phase B micro-GRPO (SIMULATED reward): {self._num_episodes} episodes, "
+            f"K={self._k}, device={device}"
+        )
 
         for episode in range(self._num_episodes):
             # Pick a random probe
@@ -193,6 +196,8 @@ class MicroGRPOTrainer:
                 )
                 entry = {
                     "episode": episode,
+                    # PHX-1151: random candidates, a formula for the rank.
+                    "simulated": True,
                     "mean_reward": round(mean_reward, 4),
                     "mean_rank": round(mean_rank, 2),
                     "mean_sparsity": round(

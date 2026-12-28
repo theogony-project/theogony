@@ -25,12 +25,14 @@ def test_monkey3_rating_sheet_generated(tmp_path: Path) -> None:
     assert "Rater 1" in content
 
 
-def test_monkey3_record_ratings() -> None:
+def test_monkey3_record_ratings(tmp_path: Path) -> None:
+    """The fixture scores go to tmp_path: written to the default path, they once stood
+    in docs/research/mnlm/ as the ratings of two people (PHX-1151)."""
     m3 = MiniMonkey3()
     for pid in range(1, 11):
         m3.record_rating(pid, "rater_a", score=pid % 4, notes=f"Pair {pid}")
         m3.record_rating(pid, "rater_b", score=(pid + 1) % 4, notes="")
-    summary = m3.compute_summary()
+    summary = m3.compute_summary(output_path=tmp_path / "mini_monkey3_results.md")
     assert summary["num_pairs"] == 10
     assert summary["num_raters"] == 2
     assert 0 <= summary["overall_mean_score"] <= 3

@@ -1,4 +1,6 @@
 {
+  "status": "not_measured",
+  "status_note": "Not a measurement (PHX-1151, 2026-12-28). The evaluator reads a direction off the parity of the number of primitives a runner returns, and the runner it was given returns a placeholder with none, so every prediction is a_to_b. 22 of 40 is how often a_to_b stands in the answer key. No model output was read.",
   "total_directions": 40,
   "correct_directions": 22,
   "accuracy": 0.55,

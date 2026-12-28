@@ -9,6 +9,10 @@ Architecture (mesh_native_lm_brief.md §6.1):
 - PoC target: accuracy > 60 % (above chance = 50 %)
 
 Produces mini_dbb20_results.json.
+
+**The direction is not read from the model yet (PHX-1151).** ``evaluate`` takes
+the parity of the number of primitives as the prediction, and the runner returns
+a placeholder with none; what it writes says so in ``status`` and is not a result.
 """
 
 from __future__ import annotations
@@ -27,6 +31,13 @@ from theogony.agents.mnlm.dto import (
 
 _RELATIONS = ["LOVES", "OWES", "EXAMINED", "KILLED", "OUTRANKS"]
 _NUM_PAIRS = 20
+
+#: Written into every output of :meth:`MiniDBB20.evaluate` (PHX-1151).
+NOT_MEASURED_NOTE = (
+    "Not a measurement: the predicted direction is the parity of the number of primitives, "
+    "not a direction read from the model. A runner that returns none scores the share of "
+    "a_to_b in the answer key."
+)
 
 # Name pairs — 40 unique names, 4k vocabulary available
 _NAMES = [
@@ -190,9 +201,9 @@ class MiniDBB20:
     ) -> dict[str, Any]:
         """Run the MNLM on all 20 pairs and compute per-direction accuracy.
 
-        For the PoC, this evaluates the SubstrateResonantRunner and
-        records whether the emitted MeshDelta's primitives preserve
-        or reverse the asserted direction.
+        The runner is called, but the direction is not read from what it
+        returns: the prediction is the parity of the number of primitives. The
+        output carries ``status: not_measured`` until it is.
         """
         results = []
         correct = 0
@@ -231,6 +242,8 @@ class MiniDBB20:
 
         accuracy = correct / max(total, 1)
         output = {
+            "status": "not_measured",
+            "status_note": NOT_MEASURED_NOTE,
             "total_directions": total,
             "correct_directions": correct,
             "accuracy": round(accuracy, 4),
@@ -253,6 +266,9 @@ class MiniDBB20:
         with open(out_path, "w") as f:
             json.dump(output, f, indent=2, default=_serialize)
 
-        print(f"Mini-DBB-20: accuracy={accuracy:.1%} ({correct}/{total} directions)")
+        print(
+            f"Mini-DBB-20 (NOT A MEASUREMENT): accuracy={accuracy:.1%} "
+            f"({correct}/{total} directions)"
+        )
         print(f"Results written to {out_path}")
         return output

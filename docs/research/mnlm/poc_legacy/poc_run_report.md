@@ -1,5 +1,10 @@
 # MNLM PoC Run Report
 
+> **Never filled in (PHX-1151, 2026-12-28).** This is the template of a report, not a report: the figures are
+> still `N` and the verdicts still `[YES/NO]`. The four `[PASS]` marks and the ✅ marks were part of the template
+> and no log stands behind them. It holds no baseline numbers. What each file in this directory is, and which of
+> them came out of a real run, is in [`README.md`](README.md).
+
 **Status:** `[completed / partial / failed]`
 
 **Date:** 2026-05-11  
